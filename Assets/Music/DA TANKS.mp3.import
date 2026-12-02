@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://bt4n02uprut54"
+path="res://.godot/imported/DA TANKS.mp3-07fcb493317c470a393206a9353e3f3a.mp3str"
+
+[deps]
+
+source_file="res://Assets/Music/DA TANKS.mp3"
+dest_files=["res://.godot/imported/DA TANKS.mp3-07fcb493317c470a393206a9353e3f3a.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
