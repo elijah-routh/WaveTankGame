@@ -31,11 +31,11 @@ public partial class JetskiController : CharacterBody3D
     [Export] public float CoastDrag = 5f;
     [Export] public float TurnSpeed = 1.7f;
     [Export] public float Grip = 14f;
+    [Export] public float RedirectAcceleration = 28f;
+    [Export] public float RedirectDrag = 14f;
 
     [ExportGroup("Air Control")]
-    [Export] public float AirSteerScale = 0.35f;
-    [Export] public float AirGripScale = 0.05f;
-    [Export] public float AirAccelerationScale = 0.05f;
+    [Export] public float AirTurnSpeed = 3f;
 
     [ExportGroup("Hull Orientation")]
     [Export] public float AlignSharpness = 8f;
@@ -130,6 +130,13 @@ public partial class JetskiController : CharacterBody3D
         float dt
     )
     {
+        // In the air the nose can be aimed, but velocity stays on the jump arc.
+        if (_airborne)
+        {
+            _yaw -= steer * AirTurnSpeed * dt;
+            return;
+        }
+
         Vector3 horizontal = new Vector3(
             Velocity.X,
             0f,
@@ -152,9 +159,6 @@ public partial class JetskiController : CharacterBody3D
             speedBlend
         ) * TurnSpeed;
 
-        if (_airborne)
-            turn *= AirSteerScale;
-
         _yaw -= steer * turn * dt;
 
         forward = FlatForward(_yaw);
@@ -163,43 +167,69 @@ public partial class JetskiController : CharacterBody3D
         forwardSpeed = horizontal.Dot(forward);
         float sideSpeed = horizontal.Dot(right);
 
-        float accelerationScale = _airborne
-            ? AirAccelerationScale
+        float speed = horizontal.Length();
+        float alignment = speed > 0.01f
+            ? Mathf.Clamp(forwardSpeed / speed, -1f, 1f)
             : 1f;
+
+        // Speed that is not pointing along the nose is decelerated.
+        float misalignment = 1f - alignment;
+
+        if (misalignment > 0f && speed > 0.01f)
+        {
+            float dragged = Mathf.MoveToward(
+                speed,
+                0f,
+                RedirectDrag * misalignment * dt
+            );
+
+            float scale = dragged / speed;
+            forwardSpeed *= scale;
+            sideSpeed *= scale;
+        }
+
+        float targetForward;
+        float rate;
 
         if (throttle > 0f)
         {
-            forwardSpeed = Mathf.MoveToward(
-                forwardSpeed,
-                MaxSpeed * throttle,
-                Acceleration * accelerationScale * dt
-            );
+            targetForward = MaxSpeed * throttle;
+            rate = Acceleration;
         }
         else if (throttle < 0f)
         {
-            forwardSpeed = Mathf.MoveToward(
-                forwardSpeed,
-                ReverseSpeed * throttle,
-                Brake * accelerationScale * dt
-            );
+            targetForward = ReverseSpeed * throttle;
+            rate = Brake;
         }
         else
         {
-            forwardSpeed = Mathf.MoveToward(
-                forwardSpeed,
-                0f,
-                CoastDrag * accelerationScale * dt
-            );
+            targetForward = 0f;
+            rate = CoastDrag;
         }
 
-        float grip = _airborne
-            ? Grip * AirGripScale
+        // A landing facing away from the jump has to slow down before it can accelerate away.
+        bool opposing =
+            (targetForward > 0f && forwardSpeed < 0f) ||
+            (targetForward < 0f && forwardSpeed > 0f) ||
+            (targetForward == 0f && forwardSpeed < 0f);
+
+        if (opposing)
+            rate = Mathf.Max(rate, RedirectAcceleration);
+
+        forwardSpeed = Mathf.MoveToward(
+            forwardSpeed,
+            targetForward,
+            rate * dt
+        );
+
+        float sideRate = alignment < 0.5f
+            ? Mathf.Max(Grip, RedirectAcceleration)
             : Grip;
 
         sideSpeed = Mathf.MoveToward(
             sideSpeed,
             0f,
-            grip * dt
+            sideRate * dt
         );
 
         horizontal =
@@ -252,7 +282,6 @@ public partial class JetskiController : CharacterBody3D
 
         if (!_airborne)
         {
-            // Reduce impact velocity when landing.
             if (wasAirborne && velocity.Y < 0f)
                 velocity.Y *= LandingDamping;
 
