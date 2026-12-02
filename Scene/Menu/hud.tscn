@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://cd3y4al2n7y44" path="res://Scene/Menu/Reticle.cs" id="3_11exn"]
 [ext_resource type="PackedScene" uid="uid://bc5oehkxb5ey8" path="res://Scene/Menu/HealthBar.tscn" id="4_id85m"]
 [ext_resource type="Script" uid="uid://droxvi4u7mxpp" path="res://Script/Menu/AmmoBar.cs" id="6_2s64n"]
+[ext_resource type="Texture2D" uid="uid://b1ioe630nept8" path="res://Assets/Images/harpoon-chain.png" id="7_2s64n"]
 [ext_resource type="Script" uid="uid://cmtwlr0eqj3ge" path="res://Script/Menu/BoostBar.cs" id="7_boost"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gs7re"]
@@ -111,14 +112,12 @@ text = "Harpoon"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="AmmoBar" type="ProgressBar" parent="Harpoon" unique_id=906923131]
+[node name="AmmoBar" type="HBoxContainer" parent="Harpoon" unique_id=906923131]
 layout_mode = 0
 offset_left = 104.0
 offset_top = 8.0
 offset_right = 184.0
 offset_bottom = 33.0
-max_value = 3.0
-step = 1.0
-value = 3.0
-show_percentage = false
+theme_override_constants/separation = 4
 script = ExtResource("6_2s64n")
+AmmoIcon = ExtResource("7_2s64n")

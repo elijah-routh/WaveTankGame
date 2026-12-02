@@ -5,8 +5,19 @@ public partial class WeaponController : Node3D
 {
     [Export] public WeaponData CurrentWeapon;
     [Export] public Marker3D Barrel;
+    [Export] public AmmoBar AmmoBar;
 
     private float _cooldownTimer;
+    private int _ammo;
+
+    public override void _Ready()
+    {
+        if (CurrentWeapon == null || CurrentWeapon.MaxAmmo < 0)
+            return;
+
+        _ammo = CurrentWeapon.MaxAmmo;
+        AmmoBar?.UpdateAmmo(_ammo, CurrentWeapon.MaxAmmo);
+    }
 
     public override void _Process(double delta)
     {
@@ -32,7 +43,16 @@ public partial class WeaponController : Node3D
         if (_cooldownTimer > 0)
             return;
 
+        if (CurrentWeapon.MaxAmmo >= 0 && _ammo <= 0)
+            return;
+
         Shoot();
+
+        if (CurrentWeapon.MaxAmmo >= 0)
+        {
+            _ammo--;
+            AmmoBar?.UpdateAmmo(_ammo, CurrentWeapon.MaxAmmo);
+        }
 
         _cooldownTimer = CurrentWeapon.FireRate;
     }

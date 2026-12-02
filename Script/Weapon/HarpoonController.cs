@@ -36,7 +36,8 @@ public partial class HarpoonController : Node3D
         if (parent == null)
             return;
 
-        Vector3 cameraForward = -CameraPivot.GlobalBasis.Z;
+        Node3D aim = GetNodeOrNull<Camera3D>("../CameraRig/SpringArm3D/Camera3D") ?? CameraPivot;
+        Vector3 cameraForward = -aim.GlobalBasis.Z;
         Vector3 localForward = parent.GlobalBasis.Inverse() * cameraForward;
         float flat = new Vector2(localForward.X, localForward.Z).Length();
 

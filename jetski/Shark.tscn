@@ -5,6 +5,8 @@
 [ext_resource type="PackedScene" uid="uid://bk6vsvvvq2041" path="res://Scene/Menu/hud.tscn" id="3_dpdjl"]
 [ext_resource type="Script" uid="uid://dffjkknss4qnw" path="res://Script/Weapon/HarpoonController.cs" id="4_nx6w4"]
 [ext_resource type="Material" uid="uid://1socim47qhxu" path="res://Art/tankGunAlpha.tres" id="5_te6op"]
+[ext_resource type="Script" uid="uid://chmvkchg48xg7" path="res://Script/Weapon/WeaponController.cs" id="6_obkx5"]
+[ext_resource type="Resource" uid="uid://u1jc515lmrmy" path="res://Script/Weapon/Data/HarpoonTurret.tres" id="7_n8p8d"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_hull"]
 size = Vector3(0.85, 0.32, 2.2)
@@ -98,5 +100,11 @@ surface_material_override/0 = ExtResource("5_te6op")
 
 [node name="Barrel" type="Marker3D" parent="TurretPivot/Rider/BarrelPivot/MeshInstance3D" unique_id=1083656687]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.5)
+
+[node name="WeaponHolder" type="Node3D" parent="." unique_id=209855793 node_paths=PackedStringArray("Barrel", "AmmoBar")]
+script = ExtResource("6_obkx5")
+CurrentWeapon = ExtResource("7_n8p8d")
+Barrel = NodePath("../TurretPivot/Rider/BarrelPivot/MeshInstance3D/Barrel")
+AmmoBar = NodePath("../HUD/Harpoon/AmmoBar")
 
 [editable path="HUD"]

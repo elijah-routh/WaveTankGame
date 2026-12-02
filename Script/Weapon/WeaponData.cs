@@ -10,4 +10,5 @@ public partial class WeaponData : Resource
     [Export] public int BulletsPerShot = 1;
     [Export] public float SpreadDegrees = 0;
     [Export] public float ProjectileLifetime = 3f;
+    [Export] public int MaxAmmo = -1;
 }  

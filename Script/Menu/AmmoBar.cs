@@ -1,61 +1,40 @@
 using Godot;
 
-public partial class AmmoBar : ProgressBar
+public partial class AmmoBar : HBoxContainer
 {
-    private Timer _timer;
-    private ProgressBar _damageBar;
+    [Export] public Texture2D AmmoIcon;
+    [Export] public Vector2 IconSize = new(20, 20);
 
-    private double _health = 0;
+    [Export] public Color FilledColor = Colors.White;
+    [Export] public Color EmptyColor = new(1, 1, 1, 0.2f);
 
-    public double Health
+    public void UpdateAmmo(int ammo, int maxAmmo)
     {
-        get => _health;
-        set => SetHealth(value);
-    }
-
-    public override void _Ready()
-    {
-        _timer = GetNode<Timer>("Timer");
-        _damageBar = GetNode<ProgressBar>("DamageBar");
-
-        _timer.Timeout += OnTimerTimeout;
-    }
-
-    private void SetHealth(double newHealth)
-    {
-        double prevHealth = _health;
-
-        _health = Mathf.Min(MaxValue, newHealth);
-        Value = _health;
-
-        if (_health <= 0)
+        while (GetChildCount() < maxAmmo)
         {
-            QueueFree();
+            var icon = new TextureRect
+            {
+                Texture = AmmoIcon,
+                CustomMinimumSize = IconSize,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                MouseFilter = MouseFilterEnum.Ignore
+            };
+
+            AddChild(icon);
         }
 
-        if (_health < prevHealth)
+        while (GetChildCount() > maxAmmo)
         {
-            _timer.Start();
+            Node child = GetChild(GetChildCount() - 1);
+            RemoveChild(child);
+            child.QueueFree();
         }
-        else
+
+        for (int i = 0; i < GetChildCount(); i++)
         {
-            _damageBar.Value = _health;
+            GetChild<TextureRect>(i).Modulate =
+                i < ammo ? FilledColor : EmptyColor;
         }
-    }
-
-    private void OnTimerTimeout()
-    {
-        _damageBar.Value = _health;
-    }
-
-    public void InitHealth(double health)
-    {
-        _health = health;
-
-        MaxValue = _health;
-        Value = _health;
-
-        _damageBar.MaxValue = _health;
-        _damageBar.Value = _health;
     }
 }
