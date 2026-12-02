@@ -7,8 +7,8 @@ uniform float roughness : hint_range(0.0, 1.0) = 0.02;
 uniform sampler2D wave : repeat_enable, filter_linear;
 uniform sampler2D texture_normal;
 uniform sampler2D texture_normal2;
-uniform sampler2D DEPTH_TEXTURE : hint_depth_texture, filter_linear_mipmap;
-uniform sampler2D SCREEN_TEXTURE : hint_screen_texture, filter_linear_mipmap;
+//uniform sampler2D DEPTH_TEXTURE : hint_depth_texture, filter_linear_mipmap;
+//uniform sampler2D SCREEN_TEXTURE : hint_screen_texture, filter_linear_mipmap;
 uniform vec2 wave_direction = vec2(2.0,0.0); // Direction of wave 1
 uniform vec2 wave_direction2 = vec2(0.0,1.0); // Direction of wave 2
 uniform float time_scale : hint_range(0.0, 0.2, 0.005) = 0.025; // Rate of movement multiplied by TIME
@@ -181,95 +181,139 @@ void vertex() {
     BINORMAL = normalize(cross(NORMAL, TANGENT));
 }
 
+//void fragment() {
+	//// Depth variables and calc
+	//float depth_texture = texture(DEPTH_TEXTURE, SCREEN_UV).r * 2.0 - 1.0;
+	//float depth = PROJECTION_MATRIX[3][2] / (depth_texture + PROJECTION_MATRIX[2][2]);
+	//float depth_blend = exp((depth+VERTEX.z + depth_offset) * -beers_law);
+	//depth_blend = clamp(1.0 - depth_blend, 0.0, 1.0);	
+	//float depth_blend_power = clamp(pow(depth_blend, 2.5), 0.0, 1.0);
+//
+	//// Retrieving depth color and applying the deep and shallow colors
+	//vec3 screen_color = textureLod(SCREEN_TEXTURE, SCREEN_UV, depth_blend_power * 2.5).rgb;
+	//vec3 depth_color = mix(color_shallow.rgb, color_deep.rgb, depth_blend_power);
+	//vec3 color = mix(screen_color * depth_color, depth_color * 0.25, depth_blend_power * 0.5);
+	//
+	//// Getting edge depth calc
+	//float z_depth = edge(texture(DEPTH_TEXTURE, SCREEN_UV).x);
+	//float z_pos = edge(FRAGCOORD.z);
+	//float z_dif = z_depth - z_pos;
+	//
+	//// Time calculations for wave (normal map) movement
+	//
+	//vec2 time = (wave_time * wave_direction) * time_scale; // Movement rate of first wave
+	//vec2 time2 = (wave_time * wave_direction2) * time_scale; // Movement rate of second wave
+	//
+	//// Blend normal maps into one
+	//vec3 normal_blend = mix(texture(texture_normal,world_pos.xz + time).rgb, texture(texture_normal2,world_pos.xz + time2).rgb, 0.5);
+	//
+	//// Calculate Fresnel
+	//float fresnel = fresnel(5.0, NORMAL, VIEW);
+	//vec3 surface_color = mix(albedo, albedo2, fresnel); // Interpolate albedo values by frensel
+	//
+	//vec3 depth_color_adj = mix(edge_color, color, step(edge_scale, z_dif));
+	//
+	//// Original water appearance.
+	//vec3 original_color = clamp(
+	    //surface_color + depth_color_adj,
+	    //vec3(0.0),
+	    //vec3(1.0)
+	//);
+//
+	//// Maximum possible combined wave amplitude.
+	//float peak = max(
+	    //dot(wave_amplitude, vec4(1.0)),
+	    //0.001
+	//);
+//
+	//// Convert wave height into a 0-1 range.
+	//float normalized_height = clamp(
+	    //0.5 + height / (2.0 * peak),
+	    //0.0,
+	    //1.0
+	//);
+//
+	//// Dark troughs to medium blue.
+	//vec3 wave_color = mix(
+	    //trough_color,
+	    //middle_color,
+	    //smoothstep(0.0, 0.5, normalized_height)
+	//);
+//
+	//// Medium blue to bright crests.
+	//wave_color = mix(
+	    //wave_color,
+	    //crest_color,
+	    //smoothstep(0.5, 1.0, normalized_height)
+	//);
+//
+	//// Blend height coloring with existing water appearance.
+	//vec3 final_color = mix(
+	    //original_color,
+	    //wave_color,
+	    //height_color_strength
+	//);
+//
+	//// Highlight wave crests with foam.
+	//float foam = smoothstep(
+	    //foam_threshold,
+	    //foam_threshold + foam_softness,
+	    //normalized_height
+	//);
+//
+	//final_color = mix(
+	    //final_color,
+	    //foam_color,
+	    //foam * foam_strength
+	//);
+//
+	//ALBEDO = final_color;
+	//METALLIC = metallic;
+	//ROUGHNESS = mix(roughness, 0.65, foam * foam_strength);
+	//NORMAL_MAP = normal_blend;
+	//NORMAL_MAP_DEPTH = normal_strength;
+//}
+
 void fragment() {
-	// Depth variables and calc
-	float depth_texture = texture(DEPTH_TEXTURE, SCREEN_UV).r * 2.0 - 1.0;
-	float depth = PROJECTION_MATRIX[3][2] / (depth_texture + PROJECTION_MATRIX[2][2]);
-	float depth_blend = exp((depth+VERTEX.z + depth_offset) * -beers_law);
-	depth_blend = clamp(1.0 - depth_blend, 0.0, 1.0);	
-	float depth_blend_power = clamp(pow(depth_blend, 2.5), 0.0, 1.0);
+    float peak = max(
+        dot(wave_amplitude, vec4(1.0)),
+        0.001
+    );
 
-	// Retrieving depth color and applying the deep and shallow colors
-	vec3 screen_color = textureLod(SCREEN_TEXTURE, SCREEN_UV, depth_blend_power * 2.5).rgb;
-	vec3 depth_color = mix(color_shallow.rgb, color_deep.rgb, depth_blend_power);
-	vec3 color = mix(screen_color * depth_color, depth_color * 0.25, depth_blend_power * 0.5);
-	
-	// Getting edge depth calc
-	float z_depth = edge(texture(DEPTH_TEXTURE, SCREEN_UV).x);
-	float z_pos = edge(FRAGCOORD.z);
-	float z_dif = z_depth - z_pos;
-	
-	// Time calculations for wave (normal map) movement
-	
-	vec2 time = (wave_time * wave_direction) * time_scale; // Movement rate of first wave
-	vec2 time2 = (wave_time * wave_direction2) * time_scale; // Movement rate of second wave
-	
-	// Blend normal maps into one
-	vec3 normal_blend = mix(texture(texture_normal,world_pos.xz + time).rgb, texture(texture_normal2,world_pos.xz + time2).rgb, 0.5);
-	
-	// Calculate Fresnel
-	float fresnel = fresnel(5.0, NORMAL, VIEW);
-	vec3 surface_color = mix(albedo, albedo2, fresnel); // Interpolate albedo values by frensel
-	
-	vec3 depth_color_adj = mix(edge_color, color, step(edge_scale, z_dif));
-	
-	// Original water appearance.
-	vec3 original_color = clamp(
-	    surface_color + depth_color_adj,
-	    vec3(0.0),
-	    vec3(1.0)
-	);
+    float normalized_height = clamp(
+        0.5 + height / (2.0 * peak),
+        0.0,
+        1.0
+    );
 
-	// Maximum possible combined wave amplitude.
-	float peak = max(
-	    dot(wave_amplitude, vec4(1.0)),
-	    0.001
-	);
+    // Height-based coloring.
+    vec3 wave_color = mix(
+        trough_color,
+        middle_color,
+        smoothstep(0.0, 0.5, normalized_height)
+    );
 
-	// Convert wave height into a 0-1 range.
-	float normalized_height = clamp(
-	    0.5 + height / (2.0 * peak),
-	    0.0,
-	    1.0
-	);
+    wave_color = mix(
+        wave_color,
+        crest_color,
+        smoothstep(0.5, 1.0, normalized_height)
+    );
 
-	// Dark troughs to medium blue.
-	vec3 wave_color = mix(
-	    trough_color,
-	    middle_color,
-	    smoothstep(0.0, 0.5, normalized_height)
-	);
+    // Crest foam.
+    float foam = smoothstep(
+        foam_threshold,
+        foam_threshold + foam_softness,
+        normalized_height
+    );
 
-	// Medium blue to bright crests.
-	wave_color = mix(
-	    wave_color,
-	    crest_color,
-	    smoothstep(0.5, 1.0, normalized_height)
-	);
+    wave_color = mix(
+        wave_color,
+        foam_color,
+        foam * foam_strength
+    );
 
-	// Blend height coloring with existing water appearance.
-	vec3 final_color = mix(
-	    original_color,
-	    wave_color,
-	    height_color_strength
-	);
-
-	// Highlight wave crests with foam.
-	float foam = smoothstep(
-	    foam_threshold,
-	    foam_threshold + foam_softness,
-	    normalized_height
-	);
-
-	final_color = mix(
-	    final_color,
-	    foam_color,
-	    foam * foam_strength
-	);
-
-	ALBEDO = final_color;
-	METALLIC = metallic;
-	ROUGHNESS = mix(roughness, 0.65, foam * foam_strength);
-	NORMAL_MAP = normal_blend;
-	NORMAL_MAP_DEPTH = normal_strength;
+    ALBEDO = wave_color;
+    METALLIC = 0.0;
+    ROUGHNESS = 0.3;
+    SPECULAR = 0.5;
 }

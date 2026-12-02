@@ -739,7 +739,6 @@ environment = SubResource("Environment_h2ovn")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -5, 0)
 SwellLength = 50.0
 SwellAmplitude = 1.0
-FreezeWaves = false
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="WorldEnvironment" unique_id=450139916]
 transform = Transform3D(1, 0, 0, 0, -0.62923896, 0.7772119, 0, -0.7772119, -0.62923896, 0, 34.056458, 0)
