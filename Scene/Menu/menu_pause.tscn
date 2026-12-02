@@ -84,10 +84,17 @@ offset_bottom = 657.0
 
 [node name="PanelContainer" type="PanelContainer" parent="." unique_id=567618381]
 modulate = Color(1, 1, 1, 0)
-offset_left = 402.0
-offset_top = 242.0
-offset_right = 753.0
-offset_bottom = 439.0
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -175.5
+offset_top = -98.5
+offset_right = 175.5
+offset_bottom = 98.5
+grow_horizontal = 2
+grow_vertical = 2
 metadata/_edit_group_ = true
 
 [node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer" unique_id=503214433]

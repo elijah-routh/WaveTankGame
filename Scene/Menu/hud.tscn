@@ -4,6 +4,8 @@
 [ext_resource type="Texture2D" uid="uid://b20mrjlr4nl0o" path="res://Assets/Images/FunnyFish.png" id="1_cevek"]
 [ext_resource type="Script" uid="uid://cd3y4al2n7y44" path="res://Scene/Menu/Reticle.cs" id="3_11exn"]
 [ext_resource type="PackedScene" uid="uid://bc5oehkxb5ey8" path="res://Scene/Menu/HealthBar.tscn" id="4_id85m"]
+[ext_resource type="Script" uid="uid://droxvi4u7mxpp" path="res://Script/Menu/AmmoBar.cs" id="6_2s64n"]
+[ext_resource type="Script" uid="uid://cmtwlr0eqj3ge" path="res://Script/Menu/BoostBar.cs" id="7_boost"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gs7re"]
 bg_color = Color(0, 0, 0, 0.33333334)
@@ -47,6 +49,76 @@ script = ExtResource("3_11exn")
 [node name="HealthBar" parent="." unique_id=210072322 instance=ExtResource("4_id85m")]
 offset_left = 370.0
 offset_top = 57.0
-offset_right = -542.0
-offset_bottom = -581.0
+offset_right = 610.0
+offset_bottom = 67.0
 scale = Vector2(2, 2)
+
+[node name="BoostPanel" type="Panel" parent="." unique_id=1197131575]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 32.0
+offset_top = -104.0
+offset_right = 128.0
+offset_bottom = -67.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_gs7re")
+
+[node name="BoostLabel" type="Label" parent="BoostPanel" unique_id=919420385]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "BOOST!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BoostBar" type="ProgressBar" parent="BoostPanel" unique_id=832874717]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+max_value = 3.0
+step = 1.0
+value = 3.0
+show_percentage = false
+script = ExtResource("7_boost")
+
+[node name="Harpoon" type="Panel" parent="." unique_id=673361541]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 32.0
+offset_top = -64.0
+offset_right = 128.0
+offset_bottom = -27.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_gs7re")
+metadata/_edit_group_ = true
+
+[node name="HarpoonLabel" type="Label" parent="Harpoon" unique_id=353027553]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "Harpoon"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="AmmoBar" type="ProgressBar" parent="Harpoon" unique_id=906923131]
+layout_mode = 0
+offset_left = 104.0
+offset_top = 8.0
+offset_right = 184.0
+offset_bottom = 33.0
+max_value = 3.0
+step = 1.0
+value = 3.0
+show_percentage = false
+script = ExtResource("6_2s64n")

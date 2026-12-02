@@ -8,7 +8,6 @@
 [ext_resource type="Material" uid="uid://najoftkjhdbv" path="res://Trenchbroom/textures/kenney_prototypeTextures/PNG/Green/texture_11.tres" id="7_dx6l2"]
 [ext_resource type="PackedScene" uid="uid://ci8mnf4pwucjj" path="res://jetski/Shark.tscn" id="13_cdfot"]
 [ext_resource type="Material" uid="uid://dp3mpvw3juhmi" path="res://Trenchbroom/textures/kenney_prototypeTextures/PNG/Purple/texture_08.tres" id="15_bjcau"]
-[ext_resource type="PackedScene" uid="uid://bk6vsvvvq2041" path="res://Scene/Menu/hud.tscn" id="21_1gdg8"]
 [ext_resource type="PackedScene" uid="uid://bbdhynmtewp4j" path="res://Scene/Menu/menu_pause.tscn" id="22_r4a21"]
 [ext_resource type="Sky" uid="uid://rwxaax84eqt8" path="res://Art/Shaders/MainSky.tres" id="25_jb01w"]
 [ext_resource type="PackedScene" uid="uid://dnjsnuj1qgiqa" path="res://Scene/Water/WaterPlane.tscn" id="26_n6eb2"]
@@ -160,25 +159,6 @@ shape = SubResource("ConvexPolygonShape3D_w6pxr")
 [node name="entity_0_brush_11_collision_shape" type="CollisionShape3D" parent="FuncGodotMap/entity_0_worldspawn" unique_id=1668745859]
 shape = SubResource("ConvexPolygonShape3D_ygwsl")
 
-[node name="HUD" parent="." unique_id=1896632546 instance=ExtResource("21_1gdg8")]
-
-[node name="Reticle" parent="HUD" index="3" unique_id=2107039370 node_paths=PackedStringArray("Camera")]
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -20.0
-offset_top = -20.0
-offset_right = 20.0
-offset_bottom = 20.0
-grow_horizontal = 2
-grow_vertical = 2
-Camera = NodePath("../../Jetski/CameraRig/SpringArm3D/Camera3D")
-
-[node name="HealthBar" parent="HUD" index="4" unique_id=210072322]
-visible = false
-
 [node name="menu_pause" parent="." unique_id=559940024 instance=ExtResource("22_r4a21")]
 
 [node name="WorldEnvironment" type="Node" parent="." unique_id=1671059563]
@@ -209,5 +189,4 @@ Water = NodePath("../WorldEnvironment/WaterPlane")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41.91333, 8.266422, 0)
 Water = NodePath("../WorldEnvironment/WaterPlane")
 
-[editable path="HUD"]
 [editable path="Jetski"]

@@ -19,13 +19,8 @@ bg_color = Color(0.9464405, 0.9751058, 0.9407892, 1)
 
 [node name="HealthBar" type="ProgressBar" unique_id=210072322]
 z_index = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_right = -912.0
-offset_bottom = -638.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_right = 240.0
+offset_bottom = 10.0
 theme_override_styles/background = SubResource("StyleBoxEmpty_cvj5l")
 theme_override_styles/fill = SubResource("StyleBoxFlat_0qpnr")
 value = 60.0

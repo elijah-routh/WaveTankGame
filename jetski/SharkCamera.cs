@@ -1,10 +1,11 @@
 using Godot;
 
 /// <summary>
-/// Warthog chase camera. The right stick orbits around the shark and stays there while it drives.
+/// Orbit camera for the shark. Only the right stick turns it. The shark's heading does not.
 /// </summary>
 public partial class SharkCamera : Node3D
 {
+    public float Yaw => _yaw;
     [Export] public Node3D Target;
     [Export] public SpringArm3D SpringArm;
 
@@ -12,18 +13,24 @@ public partial class SharkCamera : Node3D
     [Export] public float LookAtHeight = 1.15f;
     [Export] public float LookAhead = 0f;
     [Export] public float ArmPitchDegrees = 16f;
-    [Export] public float YawSharpness = 12f;
     [Export] public float PositionSharpness = 10f;
 
     [ExportGroup("Stick Look")]
     [Export] public float LookYawSpeed = 1.8f;
     [Export] public float LookPitchSpeed = 45f;
-    [Export] public float MinArmPitchDegrees = 4f;
+    [Export] public float MinArmPitchDegrees = -20f;
     [Export] public float MaxArmPitchDegrees = 50f;
 
+    [ExportGroup("Aim")]
+    [Export] public float AimZoom = 4f;
+    [Export] public float AimHeightOffset = 1.8f;
+    [Export] public float AimSharpness = 8f;
+
     private float _yaw;
-    private float _lookYaw;
     private float _armPitch;
+    private float _aimBlend;
+    private float _lookHeight;
+    private bool _aiming;
     private bool _placed;
 
     public override void _Ready()
@@ -34,6 +41,7 @@ public partial class SharkCamera : Node3D
             Target = GetParent() as Node3D;
 
         _armPitch = ArmPitchDegrees;
+        _lookHeight = LookAtHeight;
 
         if (SpringArm != null)
         {
@@ -45,7 +53,9 @@ public partial class SharkCamera : Node3D
         if (Target == null)
             return;
 
-        _yaw = ReadHeading();
+        _yaw = Target is JetskiController ski
+            ? ski.Heading
+            : Target.GlobalRotation.Y;
         GlobalPosition = LookPoint();
         GlobalRotation = new Vector3(0f, _yaw, 0f);
         _placed = true;
@@ -59,12 +69,13 @@ public partial class SharkCamera : Node3D
         float dt = (float)delta;
 
         UpdateStickLook(dt);
-
-        float targetYaw = ReadHeading() + _lookYaw;
-        _yaw = Mathf.LerpAngle(_yaw, targetYaw, 1f - Mathf.Exp(-YawSharpness * dt));
+        UpdateAim(dt);
 
         if (SpringArm != null)
+        {
+            SpringArm.SpringLength = Mathf.Lerp(Distance, AimZoom, _aimBlend);
             SpringArm.RotationDegrees = new Vector3(-_armPitch, 0f, 0f);
+        }
 
         Vector3 lookPoint = LookPoint();
 
@@ -87,25 +98,29 @@ public partial class SharkCamera : Node3D
         float lookX = Input.GetAxis("camera_left", "camera_right");
         float lookY = Input.GetAxis("camera_down", "camera_up");
 
-        _lookYaw -= lookX * LookYawSpeed * dt;
+        _yaw -= lookX * LookYawSpeed * dt;
         _armPitch = Mathf.Clamp(
-            _armPitch - lookY * LookPitchSpeed * dt,
+            _armPitch + lookY * LookPitchSpeed * dt,
             MinArmPitchDegrees,
             MaxArmPitchDegrees
         );
     }
 
+    public void SetAiming(bool aiming)
+    {
+        _aiming = aiming;
+    }
+
+    private void UpdateAim(float dt)
+    {
+        float target = _aiming ? 1f : 0f;
+        _aimBlend = Mathf.Lerp(_aimBlend, target, 1f - Mathf.Exp(-AimSharpness * dt));
+        _lookHeight = LookAtHeight + AimHeightOffset * _aimBlend;
+    }
+
     private Vector3 LookPoint()
     {
         Vector3 forward = new Vector3(-Mathf.Sin(_yaw), 0f, -Mathf.Cos(_yaw));
-        return Target.GlobalPosition + Vector3.Up * LookAtHeight + forward * LookAhead;
-    }
-
-    private float ReadHeading()
-    {
-        if (Target is JetskiController ski)
-            return ski.Heading;
-
-        return Target.GlobalRotation.Y;
+        return Target.GlobalPosition + Vector3.Up * _lookHeight + forward * LookAhead;
     }
 }

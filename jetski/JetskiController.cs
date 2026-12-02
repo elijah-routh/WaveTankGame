@@ -54,7 +54,11 @@ public partial class JetskiController : CharacterBody3D
         get => _yaw;
         protected set => _yaw = value;
     }
-    public bool IsAirborne => _airborne;
+    public bool IsAirborne
+    {
+        get => _airborne;
+        protected set => _airborne = value;
+    }
     public float Speed => new Vector2(Velocity.X, Velocity.Z).Length();
 
     private float _yaw;
@@ -108,7 +112,7 @@ public partial class JetskiController : CharacterBody3D
         MoveAndSlide();
 
         // DEBUG: Follow the exact water height.
-        if (Water != null && Water.IsInitialized)
+        if (Water != null && Water.IsInitialized && AllowSurfaceLock)
         {
             Vector3 position = GlobalPosition;
 
@@ -247,7 +251,9 @@ public partial class JetskiController : CharacterBody3D
         );
     }
 
-    private void UpdateWaterPhysics(float dt)
+    protected virtual bool AllowSurfaceLock => true;
+
+    protected virtual void UpdateWaterPhysics(float dt)
     {
         Vector3 velocity = Velocity;
 
@@ -316,7 +322,9 @@ public partial class JetskiController : CharacterBody3D
         Velocity = velocity;
     }
 
-    private float SampleHullHeight()
+    protected virtual float AdditionalPitchDegrees => 0f;
+
+    protected float SampleHullHeight()
     {
         Vector3 position = GlobalPosition;
         Vector3 forward = FlatForward(_yaw);
@@ -388,6 +396,8 @@ public partial class JetskiController : CharacterBody3D
                 starboard - port,
                 BeamOffset * 2f
             );
+
+            targetPitch += Mathf.DegToRad(AdditionalPitchDegrees);
 
             // Raise the nose when planing.
             targetPitch += Mathf.DegToRad(

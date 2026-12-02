@@ -1,7 +1,10 @@
 [gd_scene format=3 uid="uid://ci8mnf4pwucjj"]
 
 [ext_resource type="Script" uid="uid://b4ap8cdhqkx1h" path="res://jetski/SharkController.cs" id="1_1rjuo"]
-[ext_resource type="Script" path="res://jetski/SharkCamera.cs" id="2_dpdjl"]
+[ext_resource type="Script" uid="uid://bd3wjlu7g4qkv" path="res://jetski/SharkCamera.cs" id="2_dpdjl"]
+[ext_resource type="PackedScene" uid="uid://bk6vsvvvq2041" path="res://Scene/Menu/hud.tscn" id="3_dpdjl"]
+[ext_resource type="Script" uid="uid://dffjkknss4qnw" path="res://Script/Weapon/HarpoonController.cs" id="4_nx6w4"]
+[ext_resource type="Material" uid="uid://1socim47qhxu" path="res://Art/tankGunAlpha.tres" id="5_te6op"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_hull"]
 size = Vector3(0.85, 0.32, 2.2)
@@ -11,6 +14,11 @@ albedo_color = Color(0.9, 0.16, 0.18, 1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hull"]
 size = Vector3(0.85, 0.4, 2.1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_obkx5"]
+height = 1.5
+
+[sub_resource type="BoxMesh" id="BoxMesh_n8p8d"]
 
 [node name="Shark" type="CharacterBody3D" unique_id=1566711433]
 collision_mask = 2
@@ -29,7 +37,7 @@ transform = Transform3D(0.45, 0, 0, 0, 0.18, 0, 0, 0, 0.35, 0, 0.34, -1.15)
 mesh = SubResource("BoxMesh_hull")
 surface_material_override/0 = SubResource("StandardMaterial3D_hull")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=542717226]
+[node name="SharkCollision" type="CollisionShape3D" parent="." unique_id=542717226]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.28, 0)
 shape = SubResource("BoxShape3D_hull")
 
@@ -44,3 +52,51 @@ spring_length = 7.0
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D" unique_id=805893549]
 current = true
+
+[node name="HUD" parent="." unique_id=1896632546 instance=ExtResource("3_dpdjl")]
+
+[node name="Reticle" parent="HUD" index="3" unique_id=2107039370 node_paths=PackedStringArray("Camera")]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+Camera = NodePath("../../CameraRig/SpringArm3D/Camera3D")
+
+[node name="BoostPanel" parent="HUD" index="5" unique_id=1197131575]
+metadata/_edit_group_ = true
+
+[node name="BoostBar" parent="HUD/BoostPanel" index="1" unique_id=832874717]
+fill_mode = 3
+
+[node name="TurretPivot" type="Node3D" parent="." unique_id=1176999378 node_paths=PackedStringArray("CameraPivot", "BarrelPivot", "Reticle")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.19513702, 0.64233685)
+script = ExtResource("4_nx6w4")
+CameraPivot = NodePath("../CameraRig")
+BarrelPivot = NodePath("Rider/BarrelPivot")
+Reticle = NodePath("../HUD/Reticle")
+
+[node name="Rider" type="MeshInstance3D" parent="TurretPivot" unique_id=1917057185]
+transform = Transform3D(0.35, 0, 0, 0, 0.35, 0, 0, 0, 0.35, 0, 0.4490862, -0.65022874)
+mesh = SubResource("CylinderMesh_obkx5")
+surface_material_override/0 = ExtResource("5_te6op")
+
+[node name="BarrelPivot" type="Node3D" parent="TurretPivot/Rider" unique_id=1571080866]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="TurretPivot/Rider/BarrelPivot" unique_id=402590125]
+transform = Transform3D(0.2, 0, 0, 0, 0.2, 0, 0, 0, 1.5, 0, 0, 1)
+mesh = SubResource("BoxMesh_n8p8d")
+surface_material_override/0 = ExtResource("5_te6op")
+
+[node name="Barrel" type="Marker3D" parent="TurretPivot/Rider/BarrelPivot/MeshInstance3D" unique_id=1083656687]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.5)
+
+[editable path="HUD"]
