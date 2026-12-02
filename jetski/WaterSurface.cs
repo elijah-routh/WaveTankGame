@@ -41,6 +41,11 @@ public partial class WaterSurface : MeshInstance3D
     [Export] public float SpacingDrift = 0.2f;
     [Export] public float StaggerMin = 15f;
     [Export] public float StaggerMax = 70f;
+    [Export] public float HeightMin = 0.55f;
+    [Export] public float HeightMax = 1.45f;
+    [Export] public float HeightSpacing = 1f;
+    [Export] public float SpacingMin = -0.45f;
+    [Export] public float SpacingMax = 0.45f;
 
     [ExportGroup("Debug")]
     [Export] public bool FreezeWaves = true;
@@ -127,9 +132,11 @@ public partial class WaterSurface : MeshInstance3D
         Vector2 broadDirection = new(0.6f, 0.8f);
         float k = Mathf.Tau / Mathf.Max(_length[index], 0.01f);
         float along = worldX * direction.X + worldZ * direction.Y;
-        float carrier = along * k - WaveTime * _speed[index] * k;
+        WalkCrest(along, _length[index], out float spatialPhase, out float heightScale);
+        float carrier = spatialPhase - WaveTime * _speed[index] * k;
         float wobblePhase = along * k * SpacingFrequency - WaveTime * SpacingDrift;
-        float phase = carrier + phaseWobble * Mathf.Sin(wobblePhase);
+        float phase = carrier + phaseWobble * Mathf.Sin(wobblePhase)
+            + Mathf.Lerp(SpacingMin, SpacingMax, CrestPick(along, _length[index], 8191));
 
         float crestPhase = (worldX * side.X + worldZ * side.Y) * Mathf.Tau / crestDistance
             + StaggerShift(along, _length[index]) * Mathf.Tau / crestDistance
@@ -138,7 +145,7 @@ public partial class WaterSurface : MeshInstance3D
             - WaveTime * BroadVariationSpeed;
         float envelope = 1f + heightVar * Mathf.Sin(crestPhase) + heightVar * 0.5f * Mathf.Sin(broadPhase);
 
-        return Mathf.Sin(phase) * _amplitude[index] * envelope;
+        return Mathf.Sin(phase) * _amplitude[index] * envelope * heightScale;
     }
 
     // Stable 0-1 value for a crest. The shader hash01 function must stay identical.
@@ -157,14 +164,76 @@ public partial class WaterSurface : MeshInstance3D
     }
 
     // Meters along the crest. Smoothly blends this crest's pick into the next so the surface does not seam.
+    private float CrestHeightScale(int crestIndex)
+    {
+        return Mathf.Lerp(HeightMin, HeightMax, Hash01(crestIndex + 4099));
+    }
+
+    // 1 keeps the swell length. A taller crest gets longer, a shorter crest gets shorter.
+    private float CrestStretch(int crestIndex)
+    {
+        float heightScale = CrestHeightScale(crestIndex);
+        return Mathf.Max(0.25f, 1f + (heightScale - 1f) * HeightSpacing);
+    }
+
+    // One crest per wavelength, widened or narrowed by that crest's height. Phase stays continuous.
+    private void WalkCrest(float along, float length, out float spatialPhase, out float heightScale)
+    {
+        float waveLength = Mathf.Max(length, 0.01f);
+
+        if (along >= 0f)
+        {
+            float accum = 0f;
+            for (int i = 0; i < 256; i++)
+            {
+                float segment = waveLength * CrestStretch(i);
+                if (along <= accum + segment)
+                {
+                    spatialPhase = Mathf.Tau * i + Mathf.Tau * (along - accum) / segment;
+                    heightScale = CrestHeightScale(i);
+                    return;
+                }
+
+                accum += segment;
+            }
+        }
+        else
+        {
+            float accum = 0f;
+            for (int step = 0; step < 256; step++)
+            {
+                int crestIndex = -step - 1;
+                float segment = waveLength * CrestStretch(crestIndex);
+                if (along >= accum - segment)
+                {
+                    float local = along - (accum - segment);
+                    spatialPhase = -Mathf.Tau * (step + 1) + Mathf.Tau * local / segment;
+                    heightScale = CrestHeightScale(crestIndex);
+                    return;
+                }
+
+                accum -= segment;
+            }
+        }
+
+        spatialPhase = along / waveLength * Mathf.Tau;
+        heightScale = 1f;
+    }
+
+    // Meters along the crest. Smoothly blends this crest's pick into the next so the surface does not seam.
     private float StaggerShift(float along, float crestLength)
+    {
+        return Mathf.Lerp(StaggerMin, StaggerMax, CrestPick(along, crestLength, 0));
+    }
+
+    // 0-1 pick that eases from this crest into the next. Salt keeps height, spacing, and stagger independent.
+    private float CrestPick(float along, float crestLength, int salt)
     {
         float crestPos = along / Mathf.Max(crestLength, 0.01f);
         int crestIndex = Mathf.FloorToInt(crestPos);
         float crestFraction = crestPos - crestIndex;
         float blend = crestFraction * crestFraction * (3f - 2f * crestFraction);
-        float pick = Mathf.Lerp(Hash01(crestIndex), Hash01(crestIndex + 1), blend);
-        return Mathf.Lerp(StaggerMin, StaggerMax, pick);
+        return Mathf.Lerp(Hash01(crestIndex + salt), Hash01(crestIndex + 1 + salt), blend);
     }
 
     private void RebuildWaveSet()
@@ -177,8 +246,9 @@ public partial class WaterSurface : MeshInstance3D
         WriteWave(2, ChopDirectionB, ChopLengthB, ChopSpeedB, Mathf.Min(Mathf.Max(ChopAmplitudeB, 0f), chopCap));
         WriteWave(3, ChopDirectionC, ChopLengthC, ChopSpeedC, Mathf.Min(Mathf.Max(ChopAmplitudeC, 0f), chopCap));
 
-        _peak = _amplitude[0] * (1f + SwellHeightVariation * 1.5f)
-            + (_amplitude[1] + _amplitude[2] + _amplitude[3]) * (1f + ChopHeightVariation * 1.5f);
+        _peak = (_amplitude[0] * (1f + SwellHeightVariation * 1.5f)
+            + (_amplitude[1] + _amplitude[2] + _amplitude[3]) * (1f + ChopHeightVariation * 1.5f))
+            * Mathf.Max(Mathf.Abs(HeightMin), Mathf.Abs(HeightMax));
     }
 
     private void WriteWave(int index, Vector2 direction, float length, float speed, float amplitude)
@@ -252,6 +322,11 @@ public partial class WaterSurface : MeshInstance3D
         _shader.SetShaderParameter("spacing_drift", SpacingDrift);
         _shader.SetShaderParameter("stagger_min", StaggerMin);
         _shader.SetShaderParameter("stagger_max", StaggerMax);
+        _shader.SetShaderParameter("height_min", HeightMin);
+        _shader.SetShaderParameter("height_max", HeightMax);
+        _shader.SetShaderParameter("height_spacing", HeightSpacing);
+        _shader.SetShaderParameter("spacing_min", SpacingMin);
+        _shader.SetShaderParameter("spacing_max", SpacingMax);
     }
 
     private void EnsureCpuMesh()

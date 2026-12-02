@@ -34,6 +34,11 @@ uniform float broad_variation_speed = 0.15;
 uniform float spacing_drift = 0.2;
 uniform float stagger_min = 15.0;
 uniform float stagger_max = 70.0;
+uniform float height_min = 0.55;
+uniform float height_max = 1.45;
+uniform float height_spacing = 1.0;
+uniform float spacing_min = -0.45;
+uniform float spacing_max = 0.45;
 
 uniform vec4 color_deep : source_color; // Deep depth color
 uniform vec4 color_shallow : source_color; // Shallow depth color
@@ -86,6 +91,44 @@ float hash01(int n) {
 	return float(x & 0x00ffffffu) / 16777216.0;
 }
 
+float crest_height_at(int crest_index) {
+	return mix(height_min, height_max, hash01(crest_index + 4099));
+}
+
+float crest_stretch(int crest_index) {
+	return max(0.25, 1.0 + (crest_height_at(crest_index) - 1.0) * height_spacing);
+}
+
+// x = spatial phase, y = crest height, z = stretch of the crest under this point.
+vec3 walk_crest(float along, float crest_span) {
+	float span = max(crest_span, 0.01);
+	if (along >= 0.0) {
+		float accum = 0.0;
+		for (int i = 0; i < 256; i++) {
+			float segment = span * crest_stretch(i);
+			if (along <= accum + segment) {
+				float spatial_phase = TAU * float(i) + TAU * (along - accum) / segment;
+				return vec3(spatial_phase, crest_height_at(i), crest_stretch(i));
+			}
+			accum += segment;
+		}
+	} else {
+		float accum = 0.0;
+		for (int step = 0; step < 256; step++) {
+			int crest_index = -step - 1;
+			float segment = span * crest_stretch(crest_index);
+			if (along >= accum - segment) {
+				float local_along = along - (accum - segment);
+				float spatial_phase = -TAU * float(step + 1) + TAU * local_along / segment;
+				return vec3(spatial_phase, crest_height_at(crest_index), crest_stretch(crest_index));
+			}
+			accum -= segment;
+		}
+	}
+
+	return vec3(along / span * TAU, 1.0, 1.0);
+}
+
 vec3 wave_sample(
 	vec2 xz,
 	float dir_x,
@@ -101,7 +144,10 @@ vec3 wave_sample(
 	vec2 broad_dir = vec2(0.6, 0.8);
 	float k = TAU / max(crest_length, 0.01);
 	float along = dot(xz, direction);
-	float carrier = along * k - wave_time * speed * k;
+	vec3 walked = walk_crest(along, crest_length);
+	float crest_height = walked.y;
+	float stretch = max(walked.z, 0.25);
+	float carrier = walked.x - wave_time * speed * k;
 	float wobble_phase = along * k * spacing_frequency - wave_time * spacing_drift;
 	float phase = carrier + phase_wobble * sin(wobble_phase);
 
@@ -110,24 +156,29 @@ vec3 wave_sample(
 	float crest_index = floor(crest_pos);
 	float crest_fract = crest_pos - crest_index;
 	float blend = crest_fract * crest_fract * (3.0 - 2.0 * crest_fract);
+	float dblend = 6.0 * crest_fract * (1.0 - crest_fract) / max(crest_length, 0.01);
 	float pick = mix(hash01(int(crest_index)), hash01(int(crest_index) + 1), blend);
 	float shift = mix(stagger_min, stagger_max, pick);
+	float spacing_pick = mix(hash01(int(crest_index) + 8191), hash01(int(crest_index) + 8192), blend);
+	float spacing_offset = mix(spacing_min, spacing_max, spacing_pick);
 	float crest_phase = dot(xz, side) * crest_scale + shift * crest_scale - wave_time * crest_variation_speed;
 	float broad_phase = dot(xz, broad_dir) * TAU / max(broad_variation_distance, 0.01) - wave_time * broad_variation_speed;
 	float envelope = 1.0 + height_var * sin(crest_phase) + height_var * 0.5 * sin(broad_phase);
+	phase += spacing_offset;
 
 	float s = sin(phase);
 	float c = cos(phase);
-	float displaced = s * amplitude * envelope;
+	float displaced = s * amplitude * envelope * crest_height;
 
-	float dphase_scale = k * (1.0 + phase_wobble * spacing_frequency * cos(wobble_phase));
+	float dphase_scale = k / stretch;
+	dphase_scale += k * phase_wobble * spacing_frequency * cos(wobble_phase);
+	dphase_scale += (spacing_max - spacing_min) * (hash01(int(crest_index) + 8192) - hash01(int(crest_index) + 8191)) * dblend;
 	vec2 dphase = direction * dphase_scale;
-	float dblend = 6.0 * crest_fract * (1.0 - crest_fract) / max(crest_length, 0.01);
 	float dshift = (stagger_max - stagger_min) * (hash01(int(crest_index) + 1) - hash01(int(crest_index))) * dblend;
 	vec2 dcrest = side * crest_scale + direction * dshift * crest_scale;
 	vec2 denvelope = height_var * cos(crest_phase) * dcrest;
 	denvelope += height_var * 0.5 * cos(broad_phase) * broad_dir * (TAU / max(broad_variation_distance, 0.01));
-	vec2 slope = amplitude * (c * dphase * envelope + s * denvelope);
+	vec2 slope = amplitude * (c * dphase * envelope * crest_height + s * denvelope * crest_height);
 	return vec3(displaced, slope.x, slope.y);
 }
 
