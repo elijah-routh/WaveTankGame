@@ -22,6 +22,17 @@ uniform vec4 wave_dir_z = vec4(0.148, 0.981, 0.800, -0.707);
 uniform vec4 wave_length = vec4(32.0, 11.0, 7.0, 5.0);
 uniform vec4 wave_speed = vec4(6.0, 3.5, 2.5, 2.0);
 uniform vec4 wave_amplitude = vec4(1.4, 0.35, 0.22, 0.12);
+uniform float swell_height_var = 0.35;
+uniform float chop_height_var = 0.15;
+uniform float swell_spacing_var = 0.6;
+uniform float chop_spacing_var = 0.3;
+uniform float crest_variation_distance = 80.0;
+uniform float broad_variation_distance = 130.0;
+uniform float spacing_frequency = 0.15;
+uniform float crest_variation_speed = 0.35;
+uniform float broad_variation_speed = 0.15;
+uniform float spacing_drift = 0.2;
+uniform float stagger_distance = 70.0;
 
 uniform vec4 color_deep : source_color; // Deep depth color
 uniform vec4 color_shallow : source_color; // Shallow depth color
@@ -60,110 +71,60 @@ float edge(float depth){
 	return near * far / (far + depth * (near - far));
 }
 
-float wave_height(vec2 xz, float dir_x, float dir_z, float length, float speed, float amplitude) {
-	float k = TAU / max(length, 0.01);
-	float phase = dot(xz, vec2(dir_x, dir_z)) * k - wave_time * speed * k;
-	return sin(phase) * amplitude;
-}
-
-vec2 wave_gradient(
-    vec2 xz,
-    float dir_x,
-    float dir_z,
-    float length,
-    float speed,
-    float amplitude
+// Height along the crest, then a slower pulse on another axis so the tall spots do not form a stripe.
+// Phase wobble stretches and bunches the distance between crests.
+// Returns (height, dH/dx, dH/dz). Keep this matched with WaterSurface.SampleWave.
+vec3 wave_sample(
+	vec2 xz,
+	float dir_x,
+	float dir_z,
+	float crest_length,
+	float speed,
+	float amplitude,
+	float height_var,
+	float phase_wobble
 ) {
-    float k = TAU / max(length, 0.01);
+	vec2 direction = vec2(dir_x, dir_z);
+	vec2 side = vec2(-direction.y, direction.x);
+	vec2 broad_dir = vec2(0.6, 0.8);
+	float k = TAU / max(crest_length, 0.01);
+	float along = dot(xz, direction);
+	float carrier = along * k - wave_time * speed * k;
+	float wobble_phase = along * k * spacing_frequency - wave_time * spacing_drift;
+	float phase = carrier + phase_wobble * sin(wobble_phase);
 
-    vec2 direction = vec2(dir_x, dir_z);
+	float crest_scale = TAU / max(crest_variation_distance, 0.01);
+	float stagger_scale = TAU / max(stagger_distance, 0.01);
+	float crest_phase = dot(xz, side) * crest_scale + along * stagger_scale - wave_time * crest_variation_speed;
+	float broad_phase = dot(xz, broad_dir) * TAU / max(broad_variation_distance, 0.01) - wave_time * broad_variation_speed;
+	float envelope = 1.0 + height_var * sin(crest_phase) + height_var * 0.5 * sin(broad_phase);
 
-    float phase =
-        dot(xz, direction) * k
-        - wave_time * speed * k;
+	float s = sin(phase);
+	float c = cos(phase);
+	float displaced = s * amplitude * envelope;
 
-    return direction * cos(phase) * k * amplitude;
+	float dphase_scale = k * (1.0 + phase_wobble * spacing_frequency * cos(wobble_phase));
+	vec2 dphase = direction * dphase_scale;
+	vec2 dcrest = side * crest_scale + direction * stagger_scale;
+	vec2 denvelope = height_var * cos(crest_phase) * dcrest;
+	denvelope += height_var * 0.5 * cos(broad_phase) * broad_dir * (TAU / max(broad_variation_distance, 0.01));
+	vec2 slope = amplitude * (c * dphase * envelope + s * denvelope);
+	return vec3(displaced, slope.x, slope.y);
 }
 
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 
-    // Calculate the same four physical waves.
-    height = wave_height(
-        world_pos.xz,
-        wave_dir_x.x,
-        wave_dir_z.x,
-        wave_length.x,
-        wave_speed.x,
-        wave_amplitude.x
-    );
+    // Swell varies more than the chop. Same values as WaterSurface.SampleWave.
+    vec3 swell = wave_sample(world_pos.xz, wave_dir_x.x, wave_dir_z.x, wave_length.x, wave_speed.x, wave_amplitude.x, swell_height_var, swell_spacing_var);
+    vec3 chop_a = wave_sample(world_pos.xz, wave_dir_x.y, wave_dir_z.y, wave_length.y, wave_speed.y, wave_amplitude.y, chop_height_var, chop_spacing_var);
+    vec3 chop_b = wave_sample(world_pos.xz, wave_dir_x.z, wave_dir_z.z, wave_length.z, wave_speed.z, wave_amplitude.z, chop_height_var, chop_spacing_var);
+    vec3 chop_c = wave_sample(world_pos.xz, wave_dir_x.w, wave_dir_z.w, wave_length.w, wave_speed.w, wave_amplitude.w, chop_height_var, chop_spacing_var);
 
-    height += wave_height(
-        world_pos.xz,
-        wave_dir_x.y,
-        wave_dir_z.y,
-        wave_length.y,
-        wave_speed.y,
-        wave_amplitude.y
-    );
-
-    height += wave_height(
-        world_pos.xz,
-        wave_dir_x.z,
-        wave_dir_z.z,
-        wave_length.z,
-        wave_speed.z,
-        wave_amplitude.z
-    );
-
-    height += wave_height(
-        world_pos.xz,
-        wave_dir_x.w,
-        wave_dir_z.w,
-        wave_length.w,
-        wave_speed.w,
-        wave_amplitude.w
-    );
-
-    // Preserve existing wave displacement.
+    height = swell.x + chop_a.x + chop_b.x + chop_c.x;
     VERTEX.y += height;
 
-    // Calculate the combined slope of the waves.
-    vec2 gradient = wave_gradient(
-        world_pos.xz,
-        wave_dir_x.x,
-        wave_dir_z.x,
-        wave_length.x,
-        wave_speed.x,
-        wave_amplitude.x
-    );
-
-    gradient += wave_gradient(
-        world_pos.xz,
-        wave_dir_x.y,
-        wave_dir_z.y,
-        wave_length.y,
-        wave_speed.y,
-        wave_amplitude.y
-    );
-
-    gradient += wave_gradient(
-        world_pos.xz,
-        wave_dir_x.z,
-        wave_dir_z.z,
-        wave_length.z,
-        wave_speed.z,
-        wave_amplitude.z
-    );
-
-    gradient += wave_gradient(
-        world_pos.xz,
-        wave_dir_x.w,
-        wave_dir_z.w,
-        wave_length.w,
-        wave_speed.w,
-        wave_amplitude.w
-    );
+    vec2 gradient = swell.yz + chop_a.yz + chop_b.yz + chop_c.yz;
 
     // Reconstruct the surface normal and tangent frame.
     NORMAL = normalize(vec3(

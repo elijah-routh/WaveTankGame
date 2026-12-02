@@ -28,6 +28,19 @@ public partial class WaterSurface : MeshInstance3D
     [Export] public float ChopSpeedC = 2f;
     [Export] public float ChopAmplitudeC = 0.12f;
 
+    [ExportGroup("Variation")]
+    [Export] public float SwellHeightVariation = 0.35f;
+    [Export] public float ChopHeightVariation = 0.15f;
+    [Export] public float SwellSpacingVariation = 0.6f;
+    [Export] public float ChopSpacingVariation = 0.3f;
+    [Export] public float CrestVariationDistance = 80f;
+    [Export] public float BroadVariationDistance = 130f;
+    [Export] public float SpacingFrequency = 0.15f;
+    [Export] public float CrestVariationSpeed = 0.35f;
+    [Export] public float BroadVariationSpeed = 0.15f;
+    [Export] public float SpacingDrift = 0.2f;
+    [Export] public float StaggerDistance = 70f;
+
     [ExportGroup("Debug")]
     [Export] public bool FreezeWaves = true;
     [Export] public bool DebugCpuWaves = false;
@@ -103,10 +116,28 @@ public partial class WaterSurface : MeshInstance3D
 
     private float SampleWave(int index, float worldX, float worldZ)
     {
+        float heightVar = index == 0 ? SwellHeightVariation : ChopHeightVariation;
+        float phaseWobble = index == 0 ? SwellSpacingVariation : ChopSpacingVariation;
+        float crestDistance = Mathf.Max(CrestVariationDistance, 0.01f);
+        float broadDistance = Mathf.Max(BroadVariationDistance, 0.01f);
+
+        Vector2 direction = _direction[index];
+        Vector2 side = new(-direction.Y, direction.X);
+        Vector2 broadDirection = new(0.6f, 0.8f);
         float k = Mathf.Tau / Mathf.Max(_length[index], 0.01f);
-        float along = worldX * _direction[index].X + worldZ * _direction[index].Y;
-        float phase = along * k - WaveTime * _speed[index] * k;
-        return Mathf.Sin(phase) * _amplitude[index];
+        float along = worldX * direction.X + worldZ * direction.Y;
+        float carrier = along * k - WaveTime * _speed[index] * k;
+        float wobblePhase = along * k * SpacingFrequency - WaveTime * SpacingDrift;
+        float phase = carrier + phaseWobble * Mathf.Sin(wobblePhase);
+
+        float crestPhase = (worldX * side.X + worldZ * side.Y) * Mathf.Tau / crestDistance
+            + along * Mathf.Tau / Mathf.Max(StaggerDistance, 0.01f)
+            - WaveTime * CrestVariationSpeed;
+        float broadPhase = (worldX * broadDirection.X + worldZ * broadDirection.Y) * Mathf.Tau / broadDistance
+            - WaveTime * BroadVariationSpeed;
+        float envelope = 1f + heightVar * Mathf.Sin(crestPhase) + heightVar * 0.5f * Mathf.Sin(broadPhase);
+
+        return Mathf.Sin(phase) * _amplitude[index] * envelope;
     }
 
     private void RebuildWaveSet()
@@ -119,7 +150,8 @@ public partial class WaterSurface : MeshInstance3D
         WriteWave(2, ChopDirectionB, ChopLengthB, ChopSpeedB, Mathf.Min(Mathf.Max(ChopAmplitudeB, 0f), chopCap));
         WriteWave(3, ChopDirectionC, ChopLengthC, ChopSpeedC, Mathf.Min(Mathf.Max(ChopAmplitudeC, 0f), chopCap));
 
-        _peak = _amplitude[0] + _amplitude[1] + _amplitude[2] + _amplitude[3];
+        _peak = _amplitude[0] * (1f + SwellHeightVariation * 1.5f)
+            + (_amplitude[1] + _amplitude[2] + _amplitude[3]) * (1f + ChopHeightVariation * 1.5f);
     }
 
     private void WriteWave(int index, Vector2 direction, float length, float speed, float amplitude)
@@ -181,6 +213,17 @@ public partial class WaterSurface : MeshInstance3D
             _speed[0], _speed[1], _speed[2], _speed[3]));
         _shader.SetShaderParameter("wave_amplitude", new Vector4(
             _amplitude[0], _amplitude[1], _amplitude[2], _amplitude[3]));
+        _shader.SetShaderParameter("swell_height_var", SwellHeightVariation);
+        _shader.SetShaderParameter("chop_height_var", ChopHeightVariation);
+        _shader.SetShaderParameter("swell_spacing_var", SwellSpacingVariation);
+        _shader.SetShaderParameter("chop_spacing_var", ChopSpacingVariation);
+        _shader.SetShaderParameter("crest_variation_distance", Mathf.Max(CrestVariationDistance, 0.01f));
+        _shader.SetShaderParameter("broad_variation_distance", Mathf.Max(BroadVariationDistance, 0.01f));
+        _shader.SetShaderParameter("spacing_frequency", SpacingFrequency);
+        _shader.SetShaderParameter("crest_variation_speed", CrestVariationSpeed);
+        _shader.SetShaderParameter("broad_variation_speed", BroadVariationSpeed);
+        _shader.SetShaderParameter("spacing_drift", SpacingDrift);
+        _shader.SetShaderParameter("stagger_distance", Mathf.Max(StaggerDistance, 0.01f));
     }
 
     private void EnsureCpuMesh()
