@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://6fmt8qdcpr1e"]
+
+[ext_resource type="Texture2D" uid="uid://d3batdnwhom7p" path="res://Trenchbroom/textures/SBS - Tiny Texture Pack - 256x256/256x256/Wood/Wood_14-256x256.png" id="1_4l38f"]
+
+[resource]
+albedo_texture = ExtResource("1_4l38f")
+metallic_specular = 0.0
+texture_filter = 2

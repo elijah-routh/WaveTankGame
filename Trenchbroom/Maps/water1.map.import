@@ -1,0 +1,14 @@
+[remap]
+
+importer="func_godot.map"
+type="Resource"
+uid="uid://cuvx4qp0cjvr"
+path="res://.godot/imported/water1.map-53ee25e440df98a823a3ffeeb707c29b.tres"
+
+[deps]
+
+source_file="res://Trenchbroom/Maps/water1.map"
+dest_files=["res://.godot/imported/water1.map-53ee25e440df98a823a3ffeeb707c29b.tres"]
+
+[params]
+
