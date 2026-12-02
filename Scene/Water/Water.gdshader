@@ -4,7 +4,7 @@ uniform vec3 albedo : source_color;
 uniform vec3 albedo2 : source_color;
 uniform float metallic : hint_range(0.0, 1.0) = 0;
 uniform float roughness : hint_range(0.0, 1.0) = 0.02;
-uniform sampler2D wave;
+uniform sampler2D wave : repeat_enable, filter_linear;
 uniform sampler2D texture_normal;
 uniform sampler2D texture_normal2;
 uniform sampler2D DEPTH_TEXTURE : hint_depth_texture, filter_linear_mipmap;
@@ -14,6 +14,11 @@ uniform vec2 wave_direction2 = vec2(0.0,1.0); // Direction of wave 2
 uniform float time_scale : hint_range(0.0, 0.2, 0.005) = 0.025; // Rate of movement multiplied by TIME
 uniform float noise_scale = 10.0;
 uniform float height_scale = 0.15;
+
+uniform float wave_time = 0.0;
+uniform float wave_amplitude = 1.0;
+uniform float wave_length = 8.0;
+uniform float wave_speed = 2.0;
 
 uniform vec4 color_deep : source_color; // Deep depth color
 uniform vec4 color_shallow : source_color; // Shallow depth color
@@ -39,9 +44,15 @@ float edge(float depth){
 }
 
 void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	height = texture(wave, world_pos.xz / noise_scale + TIME * time_scale).r;
-	VERTEX.y += height * height_scale;
+    world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+
+    // Same two sines as WaterSurface.HeightAt, so the hull rides the visible surface.
+    float k = TAU / max(wave_length, 0.01);
+    float wave_x = sin(world_pos.x * k - wave_time * wave_speed * k);
+    float wave_z = sin(world_pos.z * k * 0.7 - wave_time * wave_speed * k * 0.8);
+    height = (wave_x * 0.65 + wave_z * 0.35) * wave_amplitude;
+
+    VERTEX.y += height;
 }
 
 void fragment() {
@@ -63,8 +74,9 @@ void fragment() {
 	float z_dif = z_depth - z_pos;
 	
 	// Time calculations for wave (normal map) movement
-	vec2 time = (TIME * wave_direction) * time_scale; // Movement rate of first wave
-	vec2 time2 = (TIME * wave_direction2) * time_scale; // Movement rate of second wave
+	
+	vec2 time = (wave_time * wave_direction) * time_scale; // Movement rate of first wave
+	vec2 time2 = (wave_time * wave_direction2) * time_scale; // Movement rate of second wave
 	
 	// Blend normal maps into one
 	vec3 normal_blend = mix(texture(texture_normal,world_pos.xz + time).rgb, texture(texture_normal2,world_pos.xz + time2).rgb, 0.5);

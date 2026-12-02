@@ -8,10 +8,11 @@ public partial class Warthog : VehicleBody3D, IDamageable, IHealable, IKillable
     [Export] public BoostComponent Boost;
     [Export] public HealthComponent Health;
     [Export] public HealthBar HealthBar;
+    [Export] public Node3D CameraPivot;
 
     [ExportGroup("Health")]
     [Export] public float StartingHealth = 100f;
-    
+
     [ExportGroup("Wheels")]
     [Export] public VehicleWheel3D FrontLeftWheel;
     [Export] public VehicleWheel3D RearLeftWheel;
@@ -21,6 +22,7 @@ public partial class Warthog : VehicleBody3D, IDamageable, IHealable, IKillable
     [ExportGroup("Steering")]
     [Export] public float MaxSteerAngle = 0.6f;
     [Export] public float SteerSpeed = 10.0f;
+    [Export] public float ReverseAngleDegrees = 120f;
 
     [ExportGroup("Suspension")]
     [Export] public float WheelFriction = 20.0f;
@@ -52,7 +54,6 @@ public partial class Warthog : VehicleBody3D, IDamageable, IHealable, IKillable
 
     [ExportGroup("Debug")]
     [Export] public float DebugDamageAmount = 10f;
-
 
     public override void _Ready()
     {
@@ -99,11 +100,7 @@ public partial class Warthog : VehicleBody3D, IDamageable, IHealable, IKillable
     {
         float physicsDelta = (float)delta;
 
-        _throttle =
-            Input.GetAxis("drive_back", "drive_forward");
-
-        _steerInput =
-            Input.GetAxis("move_right", "move_left");
+        UpdateTwinStickInput();
 
         bool hasGroundContact = HasGroundContact();
 
@@ -123,6 +120,67 @@ public partial class Warthog : VehicleBody3D, IDamageable, IHealable, IKillable
         {
             Health?.TakeDamage(DebugDamageAmount);
         }
+    }
+
+    private void UpdateTwinStickInput()
+    {
+        Vector3 wish = GetCameraRelativeDirection(PlayerInput.Movement, CameraPivot);
+
+        if (wish == Vector3.Zero)
+        {
+            _throttle = 0f;
+            _steerInput = 0f;
+            return;
+        }
+
+        Vector3 nose = GetForwardDirection();
+        nose.Y = 0f;
+
+        if (nose.LengthSquared() < 0.001f)
+        {
+            _throttle = 1f;
+            _steerInput = 0f;
+            return;
+        }
+
+        nose = nose.Normalized();
+
+        bool reverse =
+            Mathf.Abs(nose.SignedAngleTo(wish, Vector3.Up)) >
+            Mathf.DegToRad(ReverseAngleDegrees);
+
+        Vector3 faceDirection = reverse ? -wish : wish;
+        float angle = nose.SignedAngleTo(faceDirection, Vector3.Up);
+
+        _steerInput = Mathf.Clamp(
+            -angle / Mathf.Max(MaxSteerAngle, 0.001f),
+            -1f,
+            1f
+        );
+
+        _throttle = reverse ? -1f : 1f;
+    }
+
+    private static Vector3 GetCameraRelativeDirection(Vector2 input, Node3D cameraPivot)
+    {
+        if (input == Vector2.Zero || cameraPivot == null)
+            return Vector3.Zero;
+
+        float yaw = cameraPivot.GlobalRotation.Y;
+
+        Vector3 forward = new Vector3(
+            -Mathf.Sin(yaw),
+            0,
+            -Mathf.Cos(yaw)
+        );
+
+        Vector3 right = new Vector3(
+            Mathf.Cos(yaw),
+            0,
+            -Mathf.Sin(yaw)
+        );
+
+        return (right * -input.X + forward * input.Y).Normalized();
     }
 
     private void ApplyWheelSettings()
@@ -281,12 +339,6 @@ public partial class Warthog : VehicleBody3D, IDamageable, IHealable, IKillable
     private void OnDied()
     {
         GD.Print("Warthog destroyed");
-
-        // Optional:
-        // QueueFree();
-        // Disable driving.
-        // Play explosion.
-        // Start respawn timer.
     }
 
     public void TakeDamage(float damage)

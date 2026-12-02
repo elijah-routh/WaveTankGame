@@ -1,0 +1,43 @@
+[gd_scene format=3 uid="uid://c25yif01etf4i"]
+
+[ext_resource type="Script" uid="uid://bbrijewprg2q0" path="res://jetski/JetskiController.cs" id="1_controller"]
+[ext_resource type="Script" uid="uid://dqrfc58nofnav" path="res://jetski/JetskiCamera.cs" id="2_camera"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_hull"]
+size = Vector3(0.85, 0.32, 2.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hull"]
+albedo_color = Color(0.9, 0.16, 0.18, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hull"]
+size = Vector3(0.85, 0.4, 2.1)
+
+[node name="Jetski" type="CharacterBody3D" unique_id=1566711433]
+motion_mode = 1
+script = ExtResource("1_controller")
+
+[node name="Hull" type="MeshInstance3D" parent="." unique_id=1078863228]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, 0)
+mesh = SubResource("BoxMesh_hull")
+surface_material_override/0 = SubResource("StandardMaterial3D_hull")
+
+[node name="Nose" type="MeshInstance3D" parent="." unique_id=1311653307]
+transform = Transform3D(0.45, 0, 0, 0, 0.18, 0, 0, 0, 0.35, 0, 0.34, -1.15)
+mesh = SubResource("BoxMesh_hull")
+surface_material_override/0 = SubResource("StandardMaterial3D_hull")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=542717226]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.28, 0)
+shape = SubResource("BoxShape3D_hull")
+
+[node name="CameraRig" type="Node3D" parent="." unique_id=1806582458 node_paths=PackedStringArray("Target", "SpringArm")]
+script = ExtResource("2_camera")
+Target = NodePath("..")
+SpringArm = NodePath("SpringArm3D")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraRig" unique_id=535525997]
+collision_mask = 0
+spring_length = 7.0
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D" unique_id=805893549]
+current = true

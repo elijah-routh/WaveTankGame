@@ -30,7 +30,7 @@ height = 0.1
 
 [node name="Warthog" type="Node3D" unique_id=1653131424]
 
-[node name="WarthogBody3D" type="VehicleBody3D" parent="." unique_id=481016929 node_paths=PackedStringArray("Boost", "Health", "FrontLeftWheel", "RearLeftWheel", "FrontRightWheel", "RearRightWheel") groups=["player"]]
+[node name="WarthogBody3D" type="VehicleBody3D" parent="." unique_id=481016929 node_paths=PackedStringArray("Boost", "Health", "CameraPivot", "FrontLeftWheel", "RearLeftWheel", "FrontRightWheel", "RearRightWheel") groups=["player"]]
 collision_mask = 14
 mass = 200.0
 center_of_mass_mode = 1
@@ -43,6 +43,7 @@ steering = 1.5515977
 script = ExtResource("1_55fhy")
 Boost = NodePath("../BoostComponent")
 Health = NodePath("../HealthComponent")
+CameraPivot = NodePath("../CameraPivot")
 FrontLeftWheel = NodePath("LeftWheel")
 RearLeftWheel = NodePath("LeftWheel3")
 FrontRightWheel = NodePath("RightWheel")
