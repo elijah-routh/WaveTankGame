@@ -6,10 +6,27 @@ using Godot;
 /// </summary>
 public partial class WaterSurface : MeshInstance3D
 {
-    [ExportGroup("Waves")]
-    [Export] public float WaveAmplitude = 1f;
-    [Export] public float WaveLength = 8f;
-    [Export] public float WaveSpeed = 2f;
+    [ExportGroup("Swell")]
+    [Export] public Vector2 SwellDirection = new(1f, 0.15f);
+    [Export] public float SwellLength = 32f;
+    [Export] public float SwellSpeed = 6f;
+    [Export] public float SwellAmplitude = 1.4f;
+
+    [ExportGroup("Chop")]
+    [Export] public Vector2 ChopDirectionA = new(0.2f, 1f);
+    [Export] public float ChopLengthA = 11f;
+    [Export] public float ChopSpeedA = 3.5f;
+    [Export] public float ChopAmplitudeA = 0.35f;
+
+    [Export] public Vector2 ChopDirectionB = new(-0.6f, 0.8f);
+    [Export] public float ChopLengthB = 7f;
+    [Export] public float ChopSpeedB = 2.5f;
+    [Export] public float ChopAmplitudeB = 0.22f;
+
+    [Export] public Vector2 ChopDirectionC = new(0.7f, -0.7f);
+    [Export] public float ChopLengthC = 5f;
+    [Export] public float ChopSpeedC = 2f;
+    [Export] public float ChopAmplitudeC = 0.12f;
 
     [ExportGroup("Debug")]
     [Export] public bool FreezeWaves = true;
@@ -29,6 +46,12 @@ public partial class WaterSurface : MeshInstance3D
     private Color[] _colors;
     private bool _cpuReady;
 
+    private readonly Vector2[] _direction = new Vector2[4];
+    private readonly float[] _length = new float[4];
+    private readonly float[] _speed = new float[4];
+    private readonly float[] _amplitude = new float[4];
+    private float _peak = 1f;
+
     public override void _Ready()
     {
         AddToGroup("water_surface");
@@ -36,6 +59,7 @@ public partial class WaterSurface : MeshInstance3D
 
         _sourceMesh = Mesh;
         _shader = CreateShaderMaterial();
+        RebuildWaveSet();
         ApplyWaveMode();
     }
 
@@ -58,6 +82,7 @@ public partial class WaterSurface : MeshInstance3D
         if (!FreezeWaves)
             WaveTime += (float)delta;
 
+        RebuildWaveSet();
         PushShaderParameters();
 
         if (!DebugCpuWaves || !_cpuReady)
@@ -68,22 +93,43 @@ public partial class WaterSurface : MeshInstance3D
 
     public float HeightAt(float worldX, float worldZ)
     {
-        float k = Mathf.Tau / Mathf.Max(WaveLength, 0.01f);
+        float height = 0f;
 
-        float waveX = Mathf.Sin(
-            worldX * k - WaveTime * WaveSpeed * k
-        );
-
-        float waveZ = Mathf.Sin(
-            worldZ * k * 0.7f
-            - WaveTime * WaveSpeed * k * 0.8f
-        );
-
-        float height =
-            (waveX * 0.65f + waveZ * 0.35f)
-            * WaveAmplitude;
+        for (int i = 0; i < 4; i++)
+            height += SampleWave(i, worldX, worldZ);
 
         return GlobalPosition.Y + height;
+    }
+
+    private float SampleWave(int index, float worldX, float worldZ)
+    {
+        float k = Mathf.Tau / Mathf.Max(_length[index], 0.01f);
+        float along = worldX * _direction[index].X + worldZ * _direction[index].Y;
+        float phase = along * k - WaveTime * _speed[index] * k;
+        return Mathf.Sin(phase) * _amplitude[index];
+    }
+
+    private void RebuildWaveSet()
+    {
+        float swell = Mathf.Max(SwellAmplitude, 0f);
+        float chopCap = swell * 0.5f;
+
+        WriteWave(0, SwellDirection, SwellLength, SwellSpeed, swell);
+        WriteWave(1, ChopDirectionA, ChopLengthA, ChopSpeedA, Mathf.Min(Mathf.Max(ChopAmplitudeA, 0f), chopCap));
+        WriteWave(2, ChopDirectionB, ChopLengthB, ChopSpeedB, Mathf.Min(Mathf.Max(ChopAmplitudeB, 0f), chopCap));
+        WriteWave(3, ChopDirectionC, ChopLengthC, ChopSpeedC, Mathf.Min(Mathf.Max(ChopAmplitudeC, 0f), chopCap));
+
+        _peak = _amplitude[0] + _amplitude[1] + _amplitude[2] + _amplitude[3];
+    }
+
+    private void WriteWave(int index, Vector2 direction, float length, float speed, float amplitude)
+    {
+        _direction[index] = direction.LengthSquared() < 0.0001f
+            ? Vector2.Right
+            : direction.Normalized();
+        _length[index] = Mathf.Max(length, 0.01f);
+        _speed[index] = speed;
+        _amplitude[index] = amplitude;
     }
 
     private void ApplyWaveMode()
@@ -125,9 +171,16 @@ public partial class WaterSurface : MeshInstance3D
             return;
 
         _shader.SetShaderParameter("wave_time", WaveTime);
-        _shader.SetShaderParameter("wave_amplitude", WaveAmplitude);
-        _shader.SetShaderParameter("wave_length", WaveLength);
-        _shader.SetShaderParameter("wave_speed", WaveSpeed);
+        _shader.SetShaderParameter("wave_dir_x", new Vector4(
+            _direction[0].X, _direction[1].X, _direction[2].X, _direction[3].X));
+        _shader.SetShaderParameter("wave_dir_z", new Vector4(
+            _direction[0].Y, _direction[1].Y, _direction[2].Y, _direction[3].Y));
+        _shader.SetShaderParameter("wave_length", new Vector4(
+            _length[0], _length[1], _length[2], _length[3]));
+        _shader.SetShaderParameter("wave_speed", new Vector4(
+            _speed[0], _speed[1], _speed[2], _speed[3]));
+        _shader.SetShaderParameter("wave_amplitude", new Vector4(
+            _amplitude[0], _amplitude[1], _amplitude[2], _amplitude[3]));
     }
 
     private void EnsureCpuMesh()
@@ -168,7 +221,7 @@ public partial class WaterSurface : MeshInstance3D
 
             float displacement = worldVertex.Y - GlobalPosition.Y;
             float blend = Mathf.Clamp(
-                0.5f + displacement / (2f * Mathf.Max(WaveAmplitude, 0.001f)),
+                0.5f + displacement / (2f * Mathf.Max(_peak, 0.001f)),
                 0f,
                 1f
             );

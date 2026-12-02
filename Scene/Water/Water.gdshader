@@ -16,9 +16,12 @@ uniform float noise_scale = 10.0;
 uniform float height_scale = 0.15;
 
 uniform float wave_time = 0.0;
-uniform float wave_amplitude = 1.0;
-uniform float wave_length = 8.0;
-uniform float wave_speed = 2.0;
+// Index 0 is the swell. Indexes 1-3 are the shorter directional chop.
+uniform vec4 wave_dir_x = vec4(0.989, 0.196, -0.600, 0.707);
+uniform vec4 wave_dir_z = vec4(0.148, 0.981, 0.800, -0.707);
+uniform vec4 wave_length = vec4(32.0, 11.0, 7.0, 5.0);
+uniform vec4 wave_speed = vec4(6.0, 3.5, 2.5, 2.0);
+uniform vec4 wave_amplitude = vec4(1.4, 0.35, 0.22, 0.12);
 
 uniform vec4 color_deep : source_color; // Deep depth color
 uniform vec4 color_shallow : source_color; // Shallow depth color
@@ -43,14 +46,21 @@ float edge(float depth){
 	return near * far / (far + depth * (near - far));
 }
 
+float wave_height(vec2 xz, float dir_x, float dir_z, float length, float speed, float amplitude) {
+	float k = TAU / max(length, 0.01);
+	float phase = dot(xz, vec2(dir_x, dir_z)) * k - wave_time * speed * k;
+	return sin(phase) * amplitude;
+}
+
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 
-    // Same two sines as WaterSurface.HeightAt, so the hull rides the visible surface.
-    float k = TAU / max(wave_length, 0.01);
-    float wave_x = sin(world_pos.x * k - wave_time * wave_speed * k);
-    float wave_z = sin(world_pos.z * k * 0.7 - wave_time * wave_speed * k * 0.8);
-    height = (wave_x * 0.65 + wave_z * 0.35) * wave_amplitude;
+    // Same four sines as WaterSurface.HeightAt, so the hull rides the visible surface.
+    // Unrolled so the vec4 index stays constant for the shader compiler.
+    height = wave_height(world_pos.xz, wave_dir_x.x, wave_dir_z.x, wave_length.x, wave_speed.x, wave_amplitude.x);
+    height += wave_height(world_pos.xz, wave_dir_x.y, wave_dir_z.y, wave_length.y, wave_speed.y, wave_amplitude.y);
+    height += wave_height(world_pos.xz, wave_dir_x.z, wave_dir_z.z, wave_length.z, wave_speed.z, wave_amplitude.z);
+    height += wave_height(world_pos.xz, wave_dir_x.w, wave_dir_z.w, wave_length.w, wave_speed.w, wave_amplitude.w);
 
     VERTEX.y += height;
 }
