@@ -133,10 +133,16 @@ public partial class WaterSurface : MeshInstance3D
         float k = Mathf.Tau / Mathf.Max(_length[index], 0.01f);
         float along = worldX * direction.X + worldZ * direction.Y;
         WalkCrest(along, _length[index], out float spatialPhase, out float heightScale);
+        int walkedIndex = Mathf.FloorToInt(spatialPhase / Mathf.Tau);
+        float walkedFraction = spatialPhase / Mathf.Tau - walkedIndex;
+        float walkedBlend = walkedFraction * walkedFraction * (3f - 2f * walkedFraction);
+        float spacingOffset = Mathf.Lerp(
+            Mathf.Lerp(SpacingMin, SpacingMax, Hash01(walkedIndex + 8191)),
+            Mathf.Lerp(SpacingMin, SpacingMax, Hash01(walkedIndex + 8192)),
+            walkedBlend);
         float carrier = spatialPhase - WaveTime * _speed[index] * k;
-        float wobblePhase = along * k * SpacingFrequency - WaveTime * SpacingDrift;
-        float phase = carrier + phaseWobble * Mathf.Sin(wobblePhase)
-            + Mathf.Lerp(SpacingMin, SpacingMax, CrestPick(along, _length[index], 8191));
+        float wobblePhase = spatialPhase * SpacingFrequency - WaveTime * SpacingDrift;
+        float phase = carrier + phaseWobble * Mathf.Sin(wobblePhase) + spacingOffset;
 
         float crestPhase = (worldX * side.X + worldZ * side.Y) * Mathf.Tau / crestDistance
             + StaggerShift(along, _length[index]) * Mathf.Tau / crestDistance

@@ -145,11 +145,19 @@ vec3 wave_sample(
 	float k = TAU / max(crest_length, 0.01);
 	float along = dot(xz, direction);
 	vec3 walked = walk_crest(along, crest_length);
+	float spatial_phase = walked.x;
 	float crest_height = walked.y;
 	float stretch = max(walked.z, 0.25);
-	float carrier = walked.x - wave_time * speed * k;
-	float wobble_phase = along * k * spacing_frequency - wave_time * spacing_drift;
+	float carrier = spatial_phase - wave_time * speed * k;
+	float wobble_phase = spatial_phase * spacing_frequency - wave_time * spacing_drift;
 	float phase = carrier + phase_wobble * sin(wobble_phase);
+
+	float walked_pos = spatial_phase / TAU;
+	float walked_index = floor(walked_pos);
+	float walked_fract = walked_pos - walked_index;
+	float walked_blend = walked_fract * walked_fract * (3.0 - 2.0 * walked_fract);
+	float spacing_pick = mix(hash01(int(walked_index) + 8191), hash01(int(walked_index) + 8192), walked_blend);
+	phase += mix(spacing_min, spacing_max, spacing_pick);
 
 	float crest_scale = TAU / max(crest_variation_distance, 0.01);
 	float crest_pos = along / max(crest_length, 0.01);
@@ -159,20 +167,17 @@ vec3 wave_sample(
 	float dblend = 6.0 * crest_fract * (1.0 - crest_fract) / max(crest_length, 0.01);
 	float pick = mix(hash01(int(crest_index)), hash01(int(crest_index) + 1), blend);
 	float shift = mix(stagger_min, stagger_max, pick);
-	float spacing_pick = mix(hash01(int(crest_index) + 8191), hash01(int(crest_index) + 8192), blend);
-	float spacing_offset = mix(spacing_min, spacing_max, spacing_pick);
 	float crest_phase = dot(xz, side) * crest_scale + shift * crest_scale - wave_time * crest_variation_speed;
 	float broad_phase = dot(xz, broad_dir) * TAU / max(broad_variation_distance, 0.01) - wave_time * broad_variation_speed;
 	float envelope = 1.0 + height_var * sin(crest_phase) + height_var * 0.5 * sin(broad_phase);
-	phase += spacing_offset;
 
 	float s = sin(phase);
 	float c = cos(phase);
 	float displaced = s * amplitude * envelope * crest_height;
 
-	float dphase_scale = k / stretch;
-	dphase_scale += k * phase_wobble * spacing_frequency * cos(wobble_phase);
-	dphase_scale += (spacing_max - spacing_min) * (hash01(int(crest_index) + 8192) - hash01(int(crest_index) + 8191)) * dblend;
+	float dphase_scale = (k / stretch) * (1.0 + phase_wobble * spacing_frequency * cos(wobble_phase));
+	float dwalked = 6.0 * walked_fract * (1.0 - walked_fract) * (k / stretch) / TAU;
+	dphase_scale += (spacing_max - spacing_min) * (hash01(int(walked_index) + 8192) - hash01(int(walked_index) + 8191)) * dwalked;
 	vec2 dphase = direction * dphase_scale;
 	float dshift = (stagger_max - stagger_min) * (hash01(int(crest_index) + 1) - hash01(int(crest_index))) * dblend;
 	vec2 dcrest = side * crest_scale + direction * dshift * crest_scale;
