@@ -39,10 +39,8 @@ public partial class WaterSurface : MeshInstance3D
     [Export] public float CrestVariationSpeed = 0.35f;
     [Export] public float BroadVariationSpeed = 0.15f;
     [Export] public float SpacingDrift = 0.2f;
-    [Export] public float StaggerDistance = 70f;
-    [Export] public float StaggerVariation = 1f;
-    [Export] public float StaggerVariationDistance = 200f;
-    [Export] public float StaggerDrift = 0.12f;
+    [Export] public float StaggerMin = 15f;
+    [Export] public float StaggerMax = 70f;
 
     [ExportGroup("Debug")]
     [Export] public bool FreezeWaves = true;
@@ -133,18 +131,40 @@ public partial class WaterSurface : MeshInstance3D
         float wobblePhase = along * k * SpacingFrequency - WaveTime * SpacingDrift;
         float phase = carrier + phaseWobble * Mathf.Sin(wobblePhase);
 
-        float staggerDistance = Mathf.Max(StaggerDistance, 0.01f);
-        float staggerVariationDistance = Mathf.Max(StaggerVariationDistance, 0.01f);
-        float staggerPhase = along * Mathf.Tau / staggerVariationDistance - WaveTime * StaggerDrift;
         float crestPhase = (worldX * side.X + worldZ * side.Y) * Mathf.Tau / crestDistance
-            + along * Mathf.Tau / staggerDistance
-            + StaggerVariation * Mathf.Sin(staggerPhase)
+            + StaggerShift(along, _length[index]) * Mathf.Tau / crestDistance
             - WaveTime * CrestVariationSpeed;
         float broadPhase = (worldX * broadDirection.X + worldZ * broadDirection.Y) * Mathf.Tau / broadDistance
             - WaveTime * BroadVariationSpeed;
         float envelope = 1f + heightVar * Mathf.Sin(crestPhase) + heightVar * 0.5f * Mathf.Sin(broadPhase);
 
         return Mathf.Sin(phase) * _amplitude[index] * envelope;
+    }
+
+    // Stable 0-1 value for a crest. The shader hash01 function must stay identical.
+    private static float Hash01(int n)
+    {
+        unchecked
+        {
+            uint x = (uint)n;
+            x ^= x >> 16;
+            x *= 0x7feb352du;
+            x ^= x >> 15;
+            x *= 0x846ca68bu;
+            x ^= x >> 16;
+            return (x & 0x00ffffff) / 16777216f;
+        }
+    }
+
+    // Meters along the crest. Smoothly blends this crest's pick into the next so the surface does not seam.
+    private float StaggerShift(float along, float crestLength)
+    {
+        float crestPos = along / Mathf.Max(crestLength, 0.01f);
+        int crestIndex = Mathf.FloorToInt(crestPos);
+        float crestFraction = crestPos - crestIndex;
+        float blend = crestFraction * crestFraction * (3f - 2f * crestFraction);
+        float pick = Mathf.Lerp(Hash01(crestIndex), Hash01(crestIndex + 1), blend);
+        return Mathf.Lerp(StaggerMin, StaggerMax, pick);
     }
 
     private void RebuildWaveSet()
@@ -230,10 +250,8 @@ public partial class WaterSurface : MeshInstance3D
         _shader.SetShaderParameter("crest_variation_speed", CrestVariationSpeed);
         _shader.SetShaderParameter("broad_variation_speed", BroadVariationSpeed);
         _shader.SetShaderParameter("spacing_drift", SpacingDrift);
-        _shader.SetShaderParameter("stagger_distance", Mathf.Max(StaggerDistance, 0.01f));
-        _shader.SetShaderParameter("stagger_variation", StaggerVariation);
-        _shader.SetShaderParameter("stagger_variation_distance", Mathf.Max(StaggerVariationDistance, 0.01f));
-        _shader.SetShaderParameter("stagger_drift", StaggerDrift);
+        _shader.SetShaderParameter("stagger_min", StaggerMin);
+        _shader.SetShaderParameter("stagger_max", StaggerMax);
     }
 
     private void EnsureCpuMesh()

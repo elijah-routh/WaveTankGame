@@ -32,10 +32,8 @@ uniform float spacing_frequency = 0.15;
 uniform float crest_variation_speed = 0.35;
 uniform float broad_variation_speed = 0.15;
 uniform float spacing_drift = 0.2;
-uniform float stagger_distance = 70.0;
-uniform float stagger_variation = 1.0;
-uniform float stagger_variation_distance = 200.0;
-uniform float stagger_drift = 0.12;
+uniform float stagger_min = 15.0;
+uniform float stagger_max = 70.0;
 
 uniform vec4 color_deep : source_color; // Deep depth color
 uniform vec4 color_shallow : source_color; // Shallow depth color
@@ -77,6 +75,17 @@ float edge(float depth){
 // Height along the crest, then a slower pulse on another axis so the tall spots do not form a stripe.
 // Phase wobble stretches and bunches the distance between crests.
 // Returns (height, dH/dx, dH/dz). Keep this matched with WaterSurface.SampleWave.
+// Same integer hash as WaterSurface.Hash01.
+float hash01(int n) {
+	uint x = uint(n);
+	x = x ^ (x >> 16u);
+	x = x * 0x7feb352du;
+	x = x ^ (x >> 15u);
+	x = x * 0x846ca68bu;
+	x = x ^ (x >> 16u);
+	return float(x & 0x00ffffffu) / 16777216.0;
+}
+
 vec3 wave_sample(
 	vec2 xz,
 	float dir_x,
@@ -97,13 +106,13 @@ vec3 wave_sample(
 	float phase = carrier + phase_wobble * sin(wobble_phase);
 
 	float crest_scale = TAU / max(crest_variation_distance, 0.01);
-	float stagger_scale = TAU / max(stagger_distance, 0.01);
-	float stagger_var_scale = TAU / max(stagger_variation_distance, 0.01);
-	float stagger_phase = along * stagger_var_scale - wave_time * stagger_drift;
-	float crest_phase = dot(xz, side) * crest_scale
-		+ along * stagger_scale
-		+ stagger_variation * sin(stagger_phase)
-		- wave_time * crest_variation_speed;
+	float crest_pos = along / max(crest_length, 0.01);
+	float crest_index = floor(crest_pos);
+	float crest_fract = crest_pos - crest_index;
+	float blend = crest_fract * crest_fract * (3.0 - 2.0 * crest_fract);
+	float pick = mix(hash01(int(crest_index)), hash01(int(crest_index) + 1), blend);
+	float shift = mix(stagger_min, stagger_max, pick);
+	float crest_phase = dot(xz, side) * crest_scale + shift * crest_scale - wave_time * crest_variation_speed;
 	float broad_phase = dot(xz, broad_dir) * TAU / max(broad_variation_distance, 0.01) - wave_time * broad_variation_speed;
 	float envelope = 1.0 + height_var * sin(crest_phase) + height_var * 0.5 * sin(broad_phase);
 
@@ -113,7 +122,9 @@ vec3 wave_sample(
 
 	float dphase_scale = k * (1.0 + phase_wobble * spacing_frequency * cos(wobble_phase));
 	vec2 dphase = direction * dphase_scale;
-	vec2 dcrest = side * crest_scale + direction * (stagger_scale + stagger_variation * cos(stagger_phase) * stagger_var_scale);
+	float dblend = 6.0 * crest_fract * (1.0 - crest_fract) / max(crest_length, 0.01);
+	float dshift = (stagger_max - stagger_min) * (hash01(int(crest_index) + 1) - hash01(int(crest_index))) * dblend;
+	vec2 dcrest = side * crest_scale + direction * dshift * crest_scale;
 	vec2 denvelope = height_var * cos(crest_phase) * dcrest;
 	denvelope += height_var * 0.5 * cos(broad_phase) * broad_dir * (TAU / max(broad_variation_distance, 0.01));
 	vec2 slope = amplitude * (c * dphase * envelope + s * denvelope);
