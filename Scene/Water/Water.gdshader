@@ -37,6 +37,20 @@ uniform vec3 edge_color : source_color;
 varying float height;
 varying vec3 world_pos;
 
+// Wave appearance
+uniform vec3 trough_color : source_color = vec3(0.02, 0.12, 0.25);
+uniform vec3 middle_color : source_color = vec3(0.03, 0.38, 0.55);
+uniform vec3 crest_color : source_color = vec3(0.35, 0.80, 0.90);
+
+uniform float height_color_strength : hint_range(0.0, 1.0) = 0.85;
+uniform float normal_strength : hint_range(0.0, 1.0) = 0.3;
+
+// Crest foam
+uniform vec3 foam_color : source_color = vec3(0.85, 0.95, 1.0);
+uniform float foam_threshold : hint_range(0.0, 1.0) = 0.80;
+uniform float foam_softness : hint_range(0.01, 0.2) = 0.12;
+uniform float foam_strength : hint_range(0.0, 1.0) = 0.65;
+
 float fresnel(float amount, vec3 normal, vec3 view)
 {
 	return pow((1.0 - clamp(dot(normalize(normal), normalize(view)), 0.0, 1.0 )), amount);
@@ -52,17 +66,119 @@ float wave_height(vec2 xz, float dir_x, float dir_z, float length, float speed, 
 	return sin(phase) * amplitude;
 }
 
+vec2 wave_gradient(
+    vec2 xz,
+    float dir_x,
+    float dir_z,
+    float length,
+    float speed,
+    float amplitude
+) {
+    float k = TAU / max(length, 0.01);
+
+    vec2 direction = vec2(dir_x, dir_z);
+
+    float phase =
+        dot(xz, direction) * k
+        - wave_time * speed * k;
+
+    return direction * cos(phase) * k * amplitude;
+}
+
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 
-    // Same four sines as WaterSurface.HeightAt, so the hull rides the visible surface.
-    // Unrolled so the vec4 index stays constant for the shader compiler.
-    height = wave_height(world_pos.xz, wave_dir_x.x, wave_dir_z.x, wave_length.x, wave_speed.x, wave_amplitude.x);
-    height += wave_height(world_pos.xz, wave_dir_x.y, wave_dir_z.y, wave_length.y, wave_speed.y, wave_amplitude.y);
-    height += wave_height(world_pos.xz, wave_dir_x.z, wave_dir_z.z, wave_length.z, wave_speed.z, wave_amplitude.z);
-    height += wave_height(world_pos.xz, wave_dir_x.w, wave_dir_z.w, wave_length.w, wave_speed.w, wave_amplitude.w);
+    // Calculate the same four physical waves.
+    height = wave_height(
+        world_pos.xz,
+        wave_dir_x.x,
+        wave_dir_z.x,
+        wave_length.x,
+        wave_speed.x,
+        wave_amplitude.x
+    );
 
+    height += wave_height(
+        world_pos.xz,
+        wave_dir_x.y,
+        wave_dir_z.y,
+        wave_length.y,
+        wave_speed.y,
+        wave_amplitude.y
+    );
+
+    height += wave_height(
+        world_pos.xz,
+        wave_dir_x.z,
+        wave_dir_z.z,
+        wave_length.z,
+        wave_speed.z,
+        wave_amplitude.z
+    );
+
+    height += wave_height(
+        world_pos.xz,
+        wave_dir_x.w,
+        wave_dir_z.w,
+        wave_length.w,
+        wave_speed.w,
+        wave_amplitude.w
+    );
+
+    // Preserve existing wave displacement.
     VERTEX.y += height;
+
+    // Calculate the combined slope of the waves.
+    vec2 gradient = wave_gradient(
+        world_pos.xz,
+        wave_dir_x.x,
+        wave_dir_z.x,
+        wave_length.x,
+        wave_speed.x,
+        wave_amplitude.x
+    );
+
+    gradient += wave_gradient(
+        world_pos.xz,
+        wave_dir_x.y,
+        wave_dir_z.y,
+        wave_length.y,
+        wave_speed.y,
+        wave_amplitude.y
+    );
+
+    gradient += wave_gradient(
+        world_pos.xz,
+        wave_dir_x.z,
+        wave_dir_z.z,
+        wave_length.z,
+        wave_speed.z,
+        wave_amplitude.z
+    );
+
+    gradient += wave_gradient(
+        world_pos.xz,
+        wave_dir_x.w,
+        wave_dir_z.w,
+        wave_length.w,
+        wave_speed.w,
+        wave_amplitude.w
+    );
+
+    // Reconstruct the surface normal and tangent frame.
+    NORMAL = normalize(vec3(
+        -gradient.x,
+        1.0,
+        -gradient.y
+    ));
+
+    TANGENT = normalize(vec3(
+        1.0,
+        gradient.x,
+        0.0
+    ));
+
+    BINORMAL = normalize(cross(NORMAL, TANGENT));
 }
 
 void fragment() {
@@ -97,8 +213,63 @@ void fragment() {
 	
 	vec3 depth_color_adj = mix(edge_color, color, step(edge_scale, z_dif));
 	
-	ALBEDO = clamp(surface_color + depth_color_adj,vec3(0.0),vec3(1.0));
+	// Original water appearance.
+	vec3 original_color = clamp(
+	    surface_color + depth_color_adj,
+	    vec3(0.0),
+	    vec3(1.0)
+	);
+
+	// Maximum possible combined wave amplitude.
+	float peak = max(
+	    dot(wave_amplitude, vec4(1.0)),
+	    0.001
+	);
+
+	// Convert wave height into a 0-1 range.
+	float normalized_height = clamp(
+	    0.5 + height / (2.0 * peak),
+	    0.0,
+	    1.0
+	);
+
+	// Dark troughs to medium blue.
+	vec3 wave_color = mix(
+	    trough_color,
+	    middle_color,
+	    smoothstep(0.0, 0.5, normalized_height)
+	);
+
+	// Medium blue to bright crests.
+	wave_color = mix(
+	    wave_color,
+	    crest_color,
+	    smoothstep(0.5, 1.0, normalized_height)
+	);
+
+	// Blend height coloring with existing water appearance.
+	vec3 final_color = mix(
+	    original_color,
+	    wave_color,
+	    height_color_strength
+	);
+
+	// Highlight wave crests with foam.
+	float foam = smoothstep(
+	    foam_threshold,
+	    foam_threshold + foam_softness,
+	    normalized_height
+	);
+
+	final_color = mix(
+	    final_color,
+	    foam_color,
+	    foam * foam_strength
+	);
+
+	ALBEDO = final_color;
 	METALLIC = metallic;
-	ROUGHNESS = roughness;
+	ROUGHNESS = mix(roughness, 0.65, foam * foam_strength);
 	NORMAL_MAP = normal_blend;
+	NORMAL_MAP_DEPTH = normal_strength;
 }
