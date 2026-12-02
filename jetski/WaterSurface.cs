@@ -40,6 +40,9 @@ public partial class WaterSurface : MeshInstance3D
     [Export] public float BroadVariationSpeed = 0.15f;
     [Export] public float SpacingDrift = 0.2f;
     [Export] public float StaggerDistance = 70f;
+    [Export] public float StaggerVariation = 1f;
+    [Export] public float StaggerVariationDistance = 200f;
+    [Export] public float StaggerDrift = 0.12f;
 
     [ExportGroup("Debug")]
     [Export] public bool FreezeWaves = true;
@@ -130,8 +133,12 @@ public partial class WaterSurface : MeshInstance3D
         float wobblePhase = along * k * SpacingFrequency - WaveTime * SpacingDrift;
         float phase = carrier + phaseWobble * Mathf.Sin(wobblePhase);
 
+        float staggerDistance = Mathf.Max(StaggerDistance, 0.01f);
+        float staggerVariationDistance = Mathf.Max(StaggerVariationDistance, 0.01f);
+        float staggerPhase = along * Mathf.Tau / staggerVariationDistance - WaveTime * StaggerDrift;
         float crestPhase = (worldX * side.X + worldZ * side.Y) * Mathf.Tau / crestDistance
-            + along * Mathf.Tau / Mathf.Max(StaggerDistance, 0.01f)
+            + along * Mathf.Tau / staggerDistance
+            + StaggerVariation * Mathf.Sin(staggerPhase)
             - WaveTime * CrestVariationSpeed;
         float broadPhase = (worldX * broadDirection.X + worldZ * broadDirection.Y) * Mathf.Tau / broadDistance
             - WaveTime * BroadVariationSpeed;
@@ -224,6 +231,9 @@ public partial class WaterSurface : MeshInstance3D
         _shader.SetShaderParameter("broad_variation_speed", BroadVariationSpeed);
         _shader.SetShaderParameter("spacing_drift", SpacingDrift);
         _shader.SetShaderParameter("stagger_distance", Mathf.Max(StaggerDistance, 0.01f));
+        _shader.SetShaderParameter("stagger_variation", StaggerVariation);
+        _shader.SetShaderParameter("stagger_variation_distance", Mathf.Max(StaggerVariationDistance, 0.01f));
+        _shader.SetShaderParameter("stagger_drift", StaggerDrift);
     }
 
     private void EnsureCpuMesh()

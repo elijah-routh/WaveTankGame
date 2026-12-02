@@ -33,6 +33,9 @@ uniform float crest_variation_speed = 0.35;
 uniform float broad_variation_speed = 0.15;
 uniform float spacing_drift = 0.2;
 uniform float stagger_distance = 70.0;
+uniform float stagger_variation = 1.0;
+uniform float stagger_variation_distance = 200.0;
+uniform float stagger_drift = 0.12;
 
 uniform vec4 color_deep : source_color; // Deep depth color
 uniform vec4 color_shallow : source_color; // Shallow depth color
@@ -95,7 +98,12 @@ vec3 wave_sample(
 
 	float crest_scale = TAU / max(crest_variation_distance, 0.01);
 	float stagger_scale = TAU / max(stagger_distance, 0.01);
-	float crest_phase = dot(xz, side) * crest_scale + along * stagger_scale - wave_time * crest_variation_speed;
+	float stagger_var_scale = TAU / max(stagger_variation_distance, 0.01);
+	float stagger_phase = along * stagger_var_scale - wave_time * stagger_drift;
+	float crest_phase = dot(xz, side) * crest_scale
+		+ along * stagger_scale
+		+ stagger_variation * sin(stagger_phase)
+		- wave_time * crest_variation_speed;
 	float broad_phase = dot(xz, broad_dir) * TAU / max(broad_variation_distance, 0.01) - wave_time * broad_variation_speed;
 	float envelope = 1.0 + height_var * sin(crest_phase) + height_var * 0.5 * sin(broad_phase);
 
@@ -105,7 +113,7 @@ vec3 wave_sample(
 
 	float dphase_scale = k * (1.0 + phase_wobble * spacing_frequency * cos(wobble_phase));
 	vec2 dphase = direction * dphase_scale;
-	vec2 dcrest = side * crest_scale + direction * stagger_scale;
+	vec2 dcrest = side * crest_scale + direction * (stagger_scale + stagger_variation * cos(stagger_phase) * stagger_var_scale);
 	vec2 denvelope = height_var * cos(crest_phase) * dcrest;
 	denvelope += height_var * 0.5 * cos(broad_phase) * broad_dir * (TAU / max(broad_variation_distance, 0.01));
 	vec2 slope = amplitude * (c * dphase * envelope + s * denvelope);
