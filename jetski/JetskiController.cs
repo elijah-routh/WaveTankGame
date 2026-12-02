@@ -49,7 +49,11 @@ public partial class JetskiController : CharacterBody3D
     private readonly MeshInstance3D[] _waterProbes =
         new MeshInstance3D[4];
 
-    public float Heading => _yaw;
+    public float Heading
+    {
+        get => _yaw;
+        protected set => _yaw = value;
+    }
     public bool IsAirborne => _airborne;
     public float Speed => new Vector2(Velocity.X, Velocity.Z).Length();
 
@@ -124,7 +128,7 @@ public partial class JetskiController : CharacterBody3D
         UpdateWaterProbes();
     }
 
-    private void UpdateDrive(
+    protected virtual void UpdateDrive(
         float steer,
         float throttle,
         float dt

@@ -6,6 +6,7 @@
 [ext_resource type="Material" uid="uid://6fmt8qdcpr1e" path="res://Trenchbroom/textures/SBS - Tiny Texture Pack - 256x256/256x256/Wood/Wood_14-256x256.tres" id="4_1tvym"]
 [ext_resource type="Material" uid="uid://b47qbtk7umwkx" path="res://Trenchbroom/textures/kenney_prototypeTextures/PNG/Dark/texture_12.tres" id="5_cdfot"]
 [ext_resource type="Material" uid="uid://najoftkjhdbv" path="res://Trenchbroom/textures/kenney_prototypeTextures/PNG/Green/texture_11.tres" id="7_dx6l2"]
+[ext_resource type="PackedScene" uid="uid://ci8mnf4pwucjj" path="res://jetski/Shark.tscn" id="13_cdfot"]
 [ext_resource type="Material" uid="uid://dp3mpvw3juhmi" path="res://Trenchbroom/textures/kenney_prototypeTextures/PNG/Purple/texture_08.tres" id="15_bjcau"]
 [ext_resource type="PackedScene" uid="uid://bk6vsvvvq2041" path="res://Scene/Menu/hud.tscn" id="21_1gdg8"]
 [ext_resource type="PackedScene" uid="uid://bbdhynmtewp4j" path="res://Scene/Menu/menu_pause.tscn" id="22_r4a21"]
@@ -201,6 +202,11 @@ transform = Transform3D(1, 0, 0, 0, -0.62923896, 0.7772119, 0, -0.7772119, -0.62
 
 [node name="Jetski" parent="." unique_id=1576099577 node_paths=PackedStringArray("Water") instance=ExtResource("26_w6pxr")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 140.12302, 5.7720985, 49.217056)
+visible = false
+Water = NodePath("../WorldEnvironment/WaterPlane")
+
+[node name="Shark" parent="." unique_id=1566711433 node_paths=PackedStringArray("Water") instance=ExtResource("13_cdfot")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41.91333, 8.266422, 0)
 Water = NodePath("../WorldEnvironment/WaterPlane")
 
 [editable path="HUD"]
