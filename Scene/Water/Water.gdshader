@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode depth_draw_always;
 
 uniform vec3 albedo : source_color;
 uniform vec3 albedo2 : source_color;
@@ -7,8 +8,8 @@ uniform float roughness : hint_range(0.0, 1.0) = 0.02;
 uniform sampler2D wave : repeat_enable, filter_linear;
 uniform sampler2D texture_normal : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D texture_normal2 : hint_normal, repeat_enable, filter_linear_mipmap;
-//uniform sampler2D DEPTH_TEXTURE : hint_depth_texture, filter_linear_mipmap;
-//uniform sampler2D SCREEN_TEXTURE : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D DEPTH_TEXTURE : hint_depth_texture, repeat_disable, filter_nearest;
+uniform sampler2D SCREEN_TEXTURE : hint_screen_texture, repeat_disable, filter_linear;
 uniform vec2 wave_direction = vec2(2.0,0.0); // Direction of wave 1
 uniform vec2 wave_direction2 = vec2(0.0,1.0); // Direction of wave 2
 uniform float time_scale : hint_range(0.0, 0.2, 0.005) = 0.025; // Rate of movement multiplied by TIME
@@ -100,6 +101,17 @@ uniform vec3 horizon_tint : source_color = vec3(0.22, 0.38, 0.48);
 uniform float fresnel_strength : hint_range(0.0, 1.0) = 0.25;
 uniform float water_roughness : hint_range(0.0, 1.0) = 0.12;
 uniform float normal_tiling : hint_range(0.01, 4.0) = 0.65;
+
+// Screen-space transmission, independent of wave height tint and foam.
+group_uniforms DepthTransparency;
+uniform bool depth_transparency_enabled = true;
+uniform float depth_transmission : hint_range(0.0, 1.0, 0.01) = 0.85;
+uniform float depth_absorption : hint_range(0.01, 3.0, 0.01) = 0.45;
+uniform float depth_color_influence : hint_range(0.0, 1.0, 0.01) = 0.25;
+uniform vec3 depth_shallow_tint : source_color = vec3(0.55, 0.85, 0.9);
+uniform vec3 depth_deep_tint : source_color = vec3(0.02, 0.15, 0.24);
+uniform float depth_grazing_power : hint_range(0.5, 8.0, 0.1) = 3.0;
+group_uniforms;
 
 // Compression-driven whitecaps. All controls are visual only.
 group_uniforms Foam;
@@ -622,7 +634,37 @@ void fragment() {
     // Foam is determined by compression, not elevation. Color stays independent.
     float mask = whitecap_mask(world_pos.xz, wave_area_ratio, normalized_height);
     float foam = mask * foam_strength;
-    ALBEDO = mix(water_color, foam_color, foam);
+    // Reconstruct the opaque scene position in view space. Using inverse
+    // projection handles reverse-Z without hardcoded camera near/far values.
+    float transmission = 0.0;
+    vec3 transmitted_color = vec3(0.0);
+    if (depth_transparency_enabled) {
+        float raw_depth = textureLod(DEPTH_TEXTURE, SCREEN_UV, 0.0).r;
+        #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+            vec3 ndc = vec3(SCREEN_UV, raw_depth) * 2.0 - 1.0;
+        #else
+            vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, raw_depth);
+        #endif
+        vec4 scene_view = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+        if (abs(scene_view.w) > 0.000001) {
+            vec3 scene_pos = scene_view.xyz / scene_view.w;
+            float depth_gap = VERTEX.z - scene_pos.z;
+            if (depth_gap >= 0.0) {
+                float thickness = length(scene_pos - VERTEX);
+                float clarity = exp(-depth_absorption * thickness);
+                float angle_factor = 1.0 - fresnel(depth_grazing_power, NORMAL, VIEW);
+                transmission = depth_transmission * clarity * angle_factor;
+                vec3 scene_color = textureLod(SCREEN_TEXTURE, SCREEN_UV, 0.0).rgb;
+                transmitted_color = scene_color * depth_shallow_tint;
+                // Preserve the existing height tint while adding deep-water color.
+                water_color = mix(water_color, depth_deep_tint,
+                    (1.0 - clarity) * depth_color_influence);
+            }
+        }
+    }
+    // Foam stays on top and blocks transmission. Keep specular reflections.
+    ALBEDO = mix(water_color * (1.0 - transmission), foam_color, foam);
+    EMISSION = transmitted_color * transmission * (1.0 - foam);
     METALLIC = 0.0;
     ROUGHNESS = mix(water_roughness, foam_roughness, foam);
     SPECULAR = mix(0.5, foam_specular, foam);
