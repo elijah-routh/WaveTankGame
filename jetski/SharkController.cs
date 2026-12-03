@@ -104,8 +104,6 @@ public partial class SharkController : JetskiController
     protected override float AdditionalPitchDegrees =>
         Input.IsActionPressed("dive") ? DivePitchDegrees : 0f;
 
-    protected override bool AllowSurfaceLock => !Input.IsActionPressed("dive");
-
     protected override void UpdateWaterPhysics(float dt)
     {
         if (!Input.IsActionPressed("dive") || Water == null)

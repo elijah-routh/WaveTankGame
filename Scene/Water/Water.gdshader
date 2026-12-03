@@ -5,8 +5,8 @@ uniform vec3 albedo2 : source_color;
 uniform float metallic : hint_range(0.0, 1.0) = 0;
 uniform float roughness : hint_range(0.0, 1.0) = 0.02;
 uniform sampler2D wave : repeat_enable, filter_linear;
-uniform sampler2D texture_normal;
-uniform sampler2D texture_normal2;
+uniform sampler2D texture_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D texture_normal2 : hint_normal, repeat_enable, filter_linear_mipmap;
 //uniform sampler2D DEPTH_TEXTURE : hint_depth_texture, filter_linear_mipmap;
 //uniform sampler2D SCREEN_TEXTURE : hint_screen_texture, filter_linear_mipmap;
 uniform vec2 wave_direction = vec2(2.0,0.0); // Direction of wave 1
@@ -91,6 +91,13 @@ uniform vec3 crest_color : source_color = vec3(0.35, 0.80, 0.90);
 
 uniform float height_color_strength : hint_range(0.0, 1.0) = 0.85;
 uniform float normal_strength : hint_range(0.0, 1.0) = 0.3;
+
+// Surface appearance only. No effect on wave displacement or physics.
+uniform float height_tint_influence : hint_range(0.0, 1.0) = 0.4;
+uniform vec3 horizon_tint : source_color = vec3(0.22, 0.38, 0.48);
+uniform float fresnel_strength : hint_range(0.0, 1.0) = 0.25;
+uniform float water_roughness : hint_range(0.0, 1.0) = 0.12;
+uniform float normal_tiling : hint_range(0.01, 4.0) = 0.65;
 
 // Crest foam
 uniform vec3 foam_color : source_color = vec3(0.85, 0.95, 1.0);
@@ -527,45 +534,40 @@ void vertex() {
 //}
 
 void fragment() {
+    // Keep the existing height normalization and foam mask unchanged.
     float peak = max(
         dot(wave_amplitude, vec4(1.0)) + extra_amplitude.x + extra_amplitude.y,
         0.001
     );
+    float normalized_height = clamp(0.5 + height / (2.0 * peak), 0.0, 1.0);
 
-    float normalized_height = clamp(
-        0.5 + height / (2.0 * peak),
-        0.0,
-        1.0
-    );
+    // Elevation is now a tint, not the entire water color.
+    vec3 wave_color = mix(trough_color, middle_color,
+        smoothstep(0.0, 0.5, normalized_height));
+    wave_color = mix(wave_color, crest_color,
+        smoothstep(0.5, 1.0, normalized_height));
+    vec3 water_color = mix(middle_color, wave_color,
+        height_color_strength * height_tint_influence);
 
-    // Height-based coloring.
-    vec3 wave_color = mix(
-        trough_color,
-        middle_color,
-        smoothstep(0.0, 0.5, normalized_height)
-    );
+    // Two moving, differently scaled normal maps in world-space coordinates.
+    vec2 uv_a = world_pos.xz * normal_tiling + wave_time * wave_direction * time_scale;
+    vec2 uv_b = world_pos.xz * normal_tiling * 1.73 + wave_time * wave_direction2 * time_scale;
+    vec2 detail_a = texture(texture_normal, uv_a).rg * 2.0 - 1.0;
+    vec2 detail_b = texture(texture_normal2, uv_b).rg * 2.0 - 1.0;
+    vec2 detail = (detail_a + detail_b) * 0.5;
+    vec3 detail_normal = normalize(vec3(detail, sqrt(max(1.0 - dot(detail, detail), 0.0))));
+    NORMAL_MAP = detail_normal * 0.5 + 0.5;
+    NORMAL_MAP_DEPTH = normal_strength;
 
-    wave_color = mix(
-        wave_color,
-        crest_color,
-        smoothstep(0.5, 1.0, normalized_height)
-    );
+    // Subtle grazing-angle tint; actual sky reflections come from Godot's environment.
+    float grazing = fresnel(5.0, NORMAL, VIEW);
+    water_color = mix(water_color, horizon_tint, grazing * fresnel_strength);
 
-    // Crest foam.
-    float foam = smoothstep(
-        foam_threshold,
-        foam_threshold + foam_softness,
-        normalized_height
-    );
-
-    wave_color = mix(
-        wave_color,
-        foam_color,
-        foam * foam_strength
-    );
-
-    ALBEDO = wave_color;
+    // Foam remains a separate material layer with the original formation rule.
+    float foam = smoothstep(foam_threshold, foam_threshold + foam_softness,
+        normalized_height) * foam_strength;
+    ALBEDO = mix(water_color, foam_color, foam);
     METALLIC = 0.0;
-    ROUGHNESS = 0.3;
+    ROUGHNESS = mix(water_roughness, 0.65, foam);
     SPECULAR = 0.5;
 }

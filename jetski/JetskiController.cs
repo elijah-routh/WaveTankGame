@@ -111,22 +111,6 @@ public partial class JetskiController : CharacterBody3D
 
         MoveAndSlide();
 
-        // DEBUG: Follow the exact water height.
-        if (Water != null && Water.IsInitialized && AllowSurfaceLock)
-        {
-            Vector3 position = GlobalPosition;
-
-            position.Y = Water.HeightAt(
-                position.X,
-                position.Z
-            ) + RideHeight;
-
-            GlobalPosition = position;
-
-            _airborne = false;
-        }
-
-
         UpdateHullOrientation(steer, dt);
 
         UpdateWaterProbes();
@@ -250,8 +234,6 @@ public partial class JetskiController : CharacterBody3D
             horizontal.Z
         );
     }
-
-    protected virtual bool AllowSurfaceLock => true;
 
     protected virtual void UpdateWaterPhysics(float dt)
     {

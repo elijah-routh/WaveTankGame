@@ -2,7 +2,6 @@ using Godot;
 
 /// <summary>
 /// Wave clock shared by the GPU water shader and hull physics.
-/// Press F8 to deform the mesh on the CPU instead. That path is only for checking that HeightAt matches the surface.
 /// </summary>
 public partial class WaterSurface : MeshInstance3D
 {
@@ -78,21 +77,10 @@ public partial class WaterSurface : MeshInstance3D
 
     [ExportGroup("Debug")]
     [Export] public bool FreezeWaves = true;
-    [Export] public bool DebugCpuWaves = false;
 
-    public bool IsInitialized { get; private set; }
     public float WaveTime { get; private set; }
 
     private ShaderMaterial _shader;
-    private Mesh _sourceMesh;
-    private StandardMaterial3D _cpuMaterial;
-
-    private ArrayMesh _cpuMesh;
-    private Godot.Collections.Array _meshArrays;
-    private Vector3[] _originalVertices;
-    private Vector3[] _vertices;
-    private Color[] _colors;
-    private bool _cpuReady;
 
     private const int WaveCount = 6;
 
@@ -100,7 +88,6 @@ public partial class WaterSurface : MeshInstance3D
     private readonly float[] _length = new float[WaveCount];
     private readonly float[] _speed = new float[WaveCount];
     private readonly float[] _amplitude = new float[WaveCount];
-    private float _peak = 1f;
 
     private const int MaxRipples = 8;
     private readonly Vector2[] _rippleCenter = new Vector2[MaxRipples];
@@ -122,24 +109,10 @@ public partial class WaterSurface : MeshInstance3D
         AddToGroup("water_surface");
         ProcessPhysicsPriority = -100;
 
-        _sourceMesh = Mesh;
         _shader = CreateShaderMaterial();
+        MaterialOverride = _shader;
         RebuildWaveSet();
-        ApplyWaveMode();
-    }
-
-    public override void _UnhandledInput(InputEvent @event)
-    {
-        if (@event is not InputEventKey key)
-            return;
-
-        if (!key.Pressed || key.Echo || key.Keycode != Key.F8)
-            return;
-
-        DebugCpuWaves = !DebugCpuWaves;
-        ApplyWaveMode();
-        GD.Print(DebugCpuWaves ? "CPU water mesh enabled." : "GPU water shader enabled.");
-        GetViewport().SetInputAsHandled();
+        PushShaderParameters();
     }
 
     public override void _PhysicsProcess(double delta)
@@ -150,11 +123,6 @@ public partial class WaterSurface : MeshInstance3D
         AdvanceRipples((float)delta);
         RebuildWaveSet();
         PushShaderParameters();
-
-        if (!DebugCpuWaves || !_cpuReady)
-            return;
-
-        UpdateCpuMesh();
     }
 
     /// <summary>
@@ -506,11 +474,6 @@ public partial class WaterSurface : MeshInstance3D
         WriteWave(3, ChopDirectionC, ChopLengthC, ChopSpeedC, Mathf.Min(Mathf.Max(ChopAmplitudeC, 0f), chopCap));
         WriteWave(4, SwellDirectionB, SwellLengthB, SwellSpeedB, SwellBEnabled ? Mathf.Max(SwellAmplitudeB, 0f) : 0f);
         WriteWave(5, SwellDirectionC, SwellLengthC, SwellSpeedC, SwellCEnabled ? Mathf.Max(SwellAmplitudeC, 0f) : 0f);
-
-        float heightScale = Mathf.Max(Mathf.Abs(HeightMin), Mathf.Abs(HeightMax));
-        _peak = ((_amplitude[0] + _amplitude[4] + _amplitude[5]) * (1f + SwellHeightVariation * 1.5f)
-            + (_amplitude[1] + _amplitude[2] + _amplitude[3]) * (1f + ChopHeightVariation * 1.5f))
-            * heightScale;
     }
 
     private void WriteWave(int index, Vector2 direction, float length, float speed, float amplitude)
@@ -521,28 +484,6 @@ public partial class WaterSurface : MeshInstance3D
         _length[index] = Mathf.Max(length, 0.01f);
         _speed[index] = speed;
         _amplitude[index] = amplitude;
-    }
-
-    private void ApplyWaveMode()
-    {
-        IsInitialized = DebugCpuWaves;
-
-        if (!DebugCpuWaves)
-        {
-            Mesh = _sourceMesh;
-            MaterialOverride = _shader;
-            PushShaderParameters();
-            return;
-        }
-
-        EnsureCpuMesh();
-
-        if (!_cpuReady)
-            return;
-
-        Mesh = _cpuMesh;
-        MaterialOverride = _cpuMaterial;
-        UpdateCpuMesh();
     }
 
     private ShaderMaterial CreateShaderMaterial()
@@ -659,56 +600,5 @@ public partial class WaterSurface : MeshInstance3D
             _rippleLine[i] = Vector4.Zero;
             _rippleShape[i] = Vector4.Zero;
         }
-    }
-
-    private void EnsureCpuMesh()
-    {
-        if (_cpuReady)
-            return;
-
-        if (_sourceMesh is not PrimitiveMesh primitive)
-        {
-            GD.PushError("CPU water debug requires a PlaneMesh or QuadMesh.");
-            DebugCpuWaves = false;
-            return;
-        }
-
-        _meshArrays = primitive.GetMeshArrays();
-        _originalVertices = _meshArrays[(int)Godot.Mesh.ArrayType.Vertex].AsVector3Array();
-        _vertices = new Vector3[_originalVertices.Length];
-        _colors = new Color[_originalVertices.Length];
-        _cpuMesh = new ArrayMesh();
-        _cpuMaterial = new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-        };
-        _cpuReady = true;
-    }
-
-    private void UpdateCpuMesh()
-    {
-        Color troughColor = new Color(0.02f, 0.08f, 0.3f);
-        Color crestColor = new Color(0.2f, 0.8f, 1f);
-
-        for (int i = 0; i < _originalVertices.Length; i++)
-        {
-            Vector3 worldVertex = ToGlobal(_originalVertices[i]);
-            worldVertex.Y = HeightAt(worldVertex.X, worldVertex.Z);
-            _vertices[i] = ToLocal(worldVertex);
-
-            float displacement = worldVertex.Y - GlobalPosition.Y;
-            float blend = Mathf.Clamp(
-                0.5f + displacement / (2f * Mathf.Max(_peak, 0.001f)),
-                0f,
-                1f
-            );
-            _colors[i] = troughColor.Lerp(crestColor, blend);
-        }
-
-        _meshArrays[(int)Godot.Mesh.ArrayType.Vertex] = _vertices;
-        _meshArrays[(int)Godot.Mesh.ArrayType.Color] = _colors;
-        _cpuMesh.ClearSurfaces();
-        _cpuMesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, _meshArrays);
     }
 }
