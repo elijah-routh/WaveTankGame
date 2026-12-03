@@ -7,6 +7,7 @@ public partial class SharkController : JetskiController
 {
     [ExportGroup("Shark")]
     [Export] public float TurnRate = 4.5f;
+    [Export] public float BackwardDrag = 18f;
     [Export] public float DiveDepth = 2.4f;
     [Export] public float DivePitchDegrees = -28f;
     [Export] public float BoostMultiplier = 1.5f;
@@ -61,6 +62,9 @@ public partial class SharkController : JetskiController
             targetForward = Mathf.Max(targetForward, MaxSpeed * BoostMultiplier);
             rate = BoostAcceleration;
         }
+
+        if (forwardSpeed < 0f)
+            forwardSpeed = Mathf.MoveToward(forwardSpeed, 0f, BackwardDrag * dt);
 
         forwardSpeed = Mathf.MoveToward(forwardSpeed, targetForward, rate * dt);
         sideSpeed = Mathf.MoveToward(sideSpeed, 0f, Grip * dt);

@@ -185,7 +185,11 @@ Water = NodePath("../WorldEnvironment/WaterPlane")
 
 [node name="Shark" parent="." unique_id=1566711433 node_paths=PackedStringArray("Water") instance=ExtResource("13_cdfot")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41.91333, 8.266422, 0)
+BoostMultiplier = 2.0
+BoostDuration = 2.5
 Water = NodePath("../WorldEnvironment/WaterPlane")
+CoastDrag = 28.0
+Grip = 40.0
 
 [node name="WaveGenerator" parent="." unique_id=1669686140 instance=ExtResource("13_dx6l2")]
 transform = Transform3D(0.04489958, 0, 0.9989915, 0, 1, 0, -0.9989915, 0, 0.04489958, 99.97146, 0, -89.726456)
