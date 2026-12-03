@@ -502,54 +502,61 @@ public partial class WaterSurface : MeshInstance3D
         if (_shader == null)
             return;
 
-        _shader.SetShaderParameter("wave_time", WaveTime);
-        _shader.SetShaderParameter("wave_dir_x", new Vector4(
+        ApplyWaveParameters(_shader);
+        if (_shader.NextPass is ShaderMaterial underside)
+            ApplyWaveParameters(underside);
+    }
+
+    private void ApplyWaveParameters(ShaderMaterial material)
+    {
+        material.SetShaderParameter("wave_time", WaveTime);
+        material.SetShaderParameter("wave_dir_x", new Vector4(
             _direction[0].X, _direction[1].X, _direction[2].X, _direction[3].X));
-        _shader.SetShaderParameter("wave_dir_z", new Vector4(
+        material.SetShaderParameter("wave_dir_z", new Vector4(
             _direction[0].Y, _direction[1].Y, _direction[2].Y, _direction[3].Y));
-        _shader.SetShaderParameter("wave_length", new Vector4(
+        material.SetShaderParameter("wave_length", new Vector4(
             _length[0], _length[1], _length[2], _length[3]));
-        _shader.SetShaderParameter("wave_speed", new Vector4(
+        material.SetShaderParameter("wave_speed", new Vector4(
             _speed[0], _speed[1], _speed[2], _speed[3]));
-        _shader.SetShaderParameter("wave_amplitude", new Vector4(
+        material.SetShaderParameter("wave_amplitude", new Vector4(
             _amplitude[0], _amplitude[1], _amplitude[2], _amplitude[3]));
-        _shader.SetShaderParameter("extra_dir_x", new Vector2(_direction[4].X, _direction[5].X));
-        _shader.SetShaderParameter("extra_dir_z", new Vector2(_direction[4].Y, _direction[5].Y));
-        _shader.SetShaderParameter("extra_length", new Vector2(_length[4], _length[5]));
-        _shader.SetShaderParameter("extra_speed", new Vector2(_speed[4], _speed[5]));
-        _shader.SetShaderParameter("extra_amplitude", new Vector2(_amplitude[4], _amplitude[5]));
-        _shader.SetShaderParameter("swell_height_var", SwellHeightVariation);
-        _shader.SetShaderParameter("chop_height_var", ChopHeightVariation);
-        _shader.SetShaderParameter("swell_spacing_var", SwellSpacingVariation);
-        _shader.SetShaderParameter("chop_spacing_var", ChopSpacingVariation);
-        _shader.SetShaderParameter("crest_variation_distance", Mathf.Max(CrestVariationDistance, 0.01f));
-        _shader.SetShaderParameter("broad_variation_distance", Mathf.Max(BroadVariationDistance, 0.01f));
-        _shader.SetShaderParameter("spacing_frequency", SpacingFrequency);
-        _shader.SetShaderParameter("crest_variation_speed", CrestVariationSpeed);
-        _shader.SetShaderParameter("broad_variation_speed", BroadVariationSpeed);
-        _shader.SetShaderParameter("spacing_drift", SpacingDrift);
-        _shader.SetShaderParameter("stagger_min", StaggerMin);
-        _shader.SetShaderParameter("stagger_max", StaggerMax);
-        _shader.SetShaderParameter("height_min", HeightMin);
-        _shader.SetShaderParameter("height_max", HeightMax);
-        _shader.SetShaderParameter("height_spacing", HeightSpacing);
-        _shader.SetShaderParameter("spacing_min", SpacingMin);
-        _shader.SetShaderParameter("spacing_max", SpacingMax);
-        _shader.SetShaderParameter("gerstner_steepness", Mathf.Max(GerstnerSteepness, 0f));
-        _shader.SetShaderParameter("stokes_scale", Mathf.Max(StokesScale, 0f));
-        _shader.SetShaderParameter("macro_offset_strength", MacroOffsetStrength);
-        _shader.SetShaderParameter("macro_region_size", Mathf.Max(MacroRegionSize, 0.01f));
-        _shader.SetShaderParameter("regional_offset_strength", RegionalOffsetStrength);
-        _shader.SetShaderParameter("regional_region_size", Mathf.Max(RegionalRegionSize, 0.01f));
-        _shader.SetShaderParameter("local_offset_strength", LocalOffsetStrength);
-        _shader.SetShaderParameter("local_region_size", Mathf.Max(LocalRegionSize, 0.01f));
-        _shader.SetShaderParameter("domain_warp_strength", DomainWarpStrength);
-        _shader.SetShaderParameter("domain_warp_size", Mathf.Max(DomainWarpSize, 0.01f));
-        _shader.SetShaderParameter("displacement_drift_speed", DisplacementDriftSpeed);
-        _shader.SetShaderParameter("ripple_count", _rippleCount);
-        _shader.SetShaderParameter("ripple_state", _rippleState);
-        _shader.SetShaderParameter("ripple_line", _rippleLine);
-        _shader.SetShaderParameter("ripple_shape", _rippleShape);
+        material.SetShaderParameter("extra_dir_x", new Vector2(_direction[4].X, _direction[5].X));
+        material.SetShaderParameter("extra_dir_z", new Vector2(_direction[4].Y, _direction[5].Y));
+        material.SetShaderParameter("extra_length", new Vector2(_length[4], _length[5]));
+        material.SetShaderParameter("extra_speed", new Vector2(_speed[4], _speed[5]));
+        material.SetShaderParameter("extra_amplitude", new Vector2(_amplitude[4], _amplitude[5]));
+        material.SetShaderParameter("swell_height_var", SwellHeightVariation);
+        material.SetShaderParameter("chop_height_var", ChopHeightVariation);
+        material.SetShaderParameter("swell_spacing_var", SwellSpacingVariation);
+        material.SetShaderParameter("chop_spacing_var", ChopSpacingVariation);
+        material.SetShaderParameter("crest_variation_distance", Mathf.Max(CrestVariationDistance, 0.01f));
+        material.SetShaderParameter("broad_variation_distance", Mathf.Max(BroadVariationDistance, 0.01f));
+        material.SetShaderParameter("spacing_frequency", SpacingFrequency);
+        material.SetShaderParameter("crest_variation_speed", CrestVariationSpeed);
+        material.SetShaderParameter("broad_variation_speed", BroadVariationSpeed);
+        material.SetShaderParameter("spacing_drift", SpacingDrift);
+        material.SetShaderParameter("stagger_min", StaggerMin);
+        material.SetShaderParameter("stagger_max", StaggerMax);
+        material.SetShaderParameter("height_min", HeightMin);
+        material.SetShaderParameter("height_max", HeightMax);
+        material.SetShaderParameter("height_spacing", HeightSpacing);
+        material.SetShaderParameter("spacing_min", SpacingMin);
+        material.SetShaderParameter("spacing_max", SpacingMax);
+        material.SetShaderParameter("gerstner_steepness", Mathf.Max(GerstnerSteepness, 0f));
+        material.SetShaderParameter("stokes_scale", Mathf.Max(StokesScale, 0f));
+        material.SetShaderParameter("macro_offset_strength", MacroOffsetStrength);
+        material.SetShaderParameter("macro_region_size", Mathf.Max(MacroRegionSize, 0.01f));
+        material.SetShaderParameter("regional_offset_strength", RegionalOffsetStrength);
+        material.SetShaderParameter("regional_region_size", Mathf.Max(RegionalRegionSize, 0.01f));
+        material.SetShaderParameter("local_offset_strength", LocalOffsetStrength);
+        material.SetShaderParameter("local_region_size", Mathf.Max(LocalRegionSize, 0.01f));
+        material.SetShaderParameter("domain_warp_strength", DomainWarpStrength);
+        material.SetShaderParameter("domain_warp_size", Mathf.Max(DomainWarpSize, 0.01f));
+        material.SetShaderParameter("displacement_drift_speed", DisplacementDriftSpeed);
+        material.SetShaderParameter("ripple_count", _rippleCount);
+        material.SetShaderParameter("ripple_state", _rippleState);
+        material.SetShaderParameter("ripple_line", _rippleLine);
+        material.SetShaderParameter("ripple_shape", _rippleShape);
     }
 
     private void AdvanceRipples(float delta)

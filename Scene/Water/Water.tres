@@ -1,6 +1,105 @@
 [gd_resource type="ShaderMaterial" format=4 uid="uid://c2annvlx0vtgx"]
 
-[ext_resource type="Shader" uid="uid://byyagyldc66qw" path="res://Scene/Water/Water.gdshader" id="1_uxnik"]
+[ext_resource type="Shader" uid="uid://corph53fo7xm5" path="res://Scene/Water/Water_Underwater.gdshader" id="1_uxnik"]
+[ext_resource type="Shader" uid="uid://dk7n2undersd" path="res://Scene/Water/WaterUnderside.gdshader" id="2_under"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_under"]
+render_priority = 0
+shader = ExtResource("2_under")
+shader_parameter/albedo = Color(0, 0, 0, 1)
+shader_parameter/albedo2 = Color(0, 0, 0, 1)
+shader_parameter/metallic = 0.0
+shader_parameter/roughness = 0.02
+shader_parameter/wave_direction = Vector2(2, 0)
+shader_parameter/wave_direction2 = Vector2(0, 1)
+shader_parameter/time_scale = 0.025
+shader_parameter/noise_scale = 10.0
+shader_parameter/height_scale = 0.15
+shader_parameter/wave_time = 0.0
+shader_parameter/wave_dir_x = Vector4(0.989, 0.196, -0.6, 0.707)
+shader_parameter/wave_dir_z = Vector4(0.148, 0.981, 0.8, -0.707)
+shader_parameter/wave_length = Vector4(32, 11, 7, 5)
+shader_parameter/wave_speed = Vector4(6, 3.5, 2.5, 2)
+shader_parameter/wave_amplitude = Vector4(1.4, 0.35, 0.22, 0.12)
+shader_parameter/extra_dir_x = Vector2(0.833, 0.98)
+shader_parameter/extra_dir_z = Vector2(0.553, -0.199)
+shader_parameter/extra_length = Vector2(48, 22)
+shader_parameter/extra_speed = Vector2(7.3, 5)
+shader_parameter/extra_amplitude = Vector2(0, 0)
+shader_parameter/swell_height_var = 0.35
+shader_parameter/chop_height_var = 0.15
+shader_parameter/swell_spacing_var = 0.6
+shader_parameter/chop_spacing_var = 0.3
+shader_parameter/crest_variation_distance = 80.0
+shader_parameter/broad_variation_distance = 130.0
+shader_parameter/spacing_frequency = 0.15
+shader_parameter/crest_variation_speed = 0.35
+shader_parameter/broad_variation_speed = 0.15
+shader_parameter/spacing_drift = 0.2
+shader_parameter/stagger_min = 15.0
+shader_parameter/stagger_max = 70.0
+shader_parameter/height_min = 0.55
+shader_parameter/height_max = 1.45
+shader_parameter/height_spacing = 1.0
+shader_parameter/spacing_min = -0.45
+shader_parameter/spacing_max = 0.45
+shader_parameter/gerstner_steepness = 0.75
+shader_parameter/stokes_scale = 1.0
+shader_parameter/macro_offset_strength = 8.0
+shader_parameter/macro_region_size = 90.0
+shader_parameter/regional_offset_strength = 6.0
+shader_parameter/regional_region_size = 35.0
+shader_parameter/local_offset_strength = 2.0
+shader_parameter/local_region_size = 16.0
+shader_parameter/domain_warp_strength = 20.0
+shader_parameter/domain_warp_size = 70.0
+shader_parameter/displacement_drift_speed = 0.05
+shader_parameter/ripple_count = 0
+shader_parameter/ripple_state = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/ripple_line = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/ripple_shape = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/color_deep = Color(0, 0, 0, 1)
+shader_parameter/color_shallow = Color(0, 0, 0, 1)
+shader_parameter/beers_law = 2.0
+shader_parameter/depth_offset = -0.75
+shader_parameter/edge_scale = 0.1
+shader_parameter/near = 1.0
+shader_parameter/far = 100.0
+shader_parameter/edge_color = Color(0, 0, 0, 1)
+shader_parameter/trough_color = Color(0.02, 0.12, 0.25, 1)
+shader_parameter/middle_color = Color(0.03, 0.38, 0.55, 1)
+shader_parameter/crest_color = Color(0.35, 0.8, 0.9, 1)
+shader_parameter/height_color_strength = 0.85
+shader_parameter/normal_strength = 0.3
+shader_parameter/height_tint_influence = 0.4
+shader_parameter/horizon_tint = Color(0.22, 0.38, 0.48, 1)
+shader_parameter/fresnel_strength = 0.25
+shader_parameter/water_roughness = 0.12
+shader_parameter/normal_tiling = 0.65
+shader_parameter/depth_transparency_enabled = true
+shader_parameter/depth_transmission = 0.85
+shader_parameter/depth_absorption = 0.45
+shader_parameter/depth_color_influence = 0.25
+shader_parameter/depth_shallow_tint = Color(0.55, 0.85, 0.9, 1)
+shader_parameter/depth_deep_tint = Color(0.02, 0.15, 0.24, 1)
+shader_parameter/depth_grazing_power = 3.0
+shader_parameter/foam_color = Color(0.85, 0.95, 1, 1)
+shader_parameter/foam_strength = 0.65
+shader_parameter/foam_compression_threshold = 0.65
+shader_parameter/foam_compression_softness = 0.25
+shader_parameter/foam_height_influence = 0.1
+shader_parameter/foam_regional_size = 12.0
+shader_parameter/foam_regional_variation = 0.4
+shader_parameter/foam_detail_size = 0.35
+shader_parameter/foam_detail_strength = 0.6
+shader_parameter/foam_drift_speed = 0.2
+shader_parameter/foam_roughness = 0.75
+shader_parameter/foam_specular = 0.25
+shader_parameter/foam_normal_influence = 0.4
+shader_parameter/foam_debug_mask = false
+shader_parameter/underside_color = Color(0.39771876, 0.071503766, 0.1619356, 1)
+shader_parameter/underside_alpha = 0.35
+shader_parameter/underside_roughness = 0.24
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_ums6l"]
 noise_type = 3
@@ -33,6 +132,7 @@ seamless = true
 
 [resource]
 render_priority = 0
+next_pass = SubResource("ShaderMaterial_under")
 shader = ExtResource("1_uxnik")
 shader_parameter/albedo = Color(0, 0.32156864, 0.43137255, 1)
 shader_parameter/albedo2 = Color(0, 0.4745098, 0.7647059, 1)
@@ -107,6 +207,7 @@ shader_parameter/horizon_tint = Color(0.22, 0.38, 0.48, 1)
 shader_parameter/fresnel_strength = 0.25
 shader_parameter/water_roughness = 0.090000004275
 shader_parameter/normal_tiling = 0.05000000167648
+shader_parameter/camera_underwater = false
 shader_parameter/depth_transparency_enabled = true
 shader_parameter/depth_transmission = 0.88999998010672
 shader_parameter/depth_absorption = 0.07999999821184

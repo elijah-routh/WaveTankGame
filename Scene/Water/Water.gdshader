@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode depth_draw_always;
+render_mode depth_draw_always, cull_disabled;
 
 uniform vec3 albedo : source_color;
 uniform vec3 albedo2 : source_color;
@@ -603,6 +603,10 @@ float whitecap_mask(vec2 pos, float area_ratio, float normalized_height) {
 }
 
 void fragment() {
+    // The back face is the same surface. Keep the top shading and flip the light normal.
+    if (!FRONT_FACING)
+        NORMAL = -NORMAL;
+
     // Keep height normalization for color and optional foam bias.
     float peak = max(
         dot(wave_amplitude, vec4(1.0)) + extra_amplitude.x + extra_amplitude.y,
@@ -638,7 +642,8 @@ void fragment() {
     // projection handles reverse-Z without hardcoded camera near/far values.
     float transmission = 0.0;
     vec3 transmitted_color = vec3(0.0);
-    if (depth_transparency_enabled) {
+    // Refraction only while looking down on the top. From below the top stays opaque.
+    if (depth_transparency_enabled && FRONT_FACING) {
         float raw_depth = textureLod(DEPTH_TEXTURE, SCREEN_UV, 0.0).r;
         #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
             vec3 ndc = vec3(SCREEN_UV, raw_depth) * 2.0 - 1.0;
