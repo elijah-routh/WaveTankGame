@@ -83,6 +83,8 @@ uniform vec3 edge_color : source_color;
 // Varying variables
 varying float height;
 varying vec3 world_pos;
+// Horizontal area ratio: 1 = neutral, < 1 = compression.
+varying float wave_area_ratio;
 
 // Wave appearance
 uniform vec3 trough_color : source_color = vec3(0.02, 0.12, 0.25);
@@ -99,11 +101,24 @@ uniform float fresnel_strength : hint_range(0.0, 1.0) = 0.25;
 uniform float water_roughness : hint_range(0.0, 1.0) = 0.12;
 uniform float normal_tiling : hint_range(0.01, 4.0) = 0.65;
 
-// Crest foam
+// Compression-driven whitecaps. All controls are visual only.
+group_uniforms Foam;
 uniform vec3 foam_color : source_color = vec3(0.85, 0.95, 1.0);
-uniform float foam_threshold : hint_range(0.0, 1.0) = 0.80;
-uniform float foam_softness : hint_range(0.01, 0.2) = 0.12;
 uniform float foam_strength : hint_range(0.0, 1.0) = 0.65;
+// Higher threshold = more foam. Softness is the width of the transition below it.
+uniform float foam_compression_threshold : hint_range(0.0, 1.0, 0.01) = 0.65;
+uniform float foam_compression_softness : hint_range(0.01, 0.6, 0.01) = 0.25;
+uniform float foam_height_influence : hint_range(0.0, 0.4, 0.01) = 0.1;
+uniform float foam_regional_size : hint_range(1.0, 60.0, 0.1) = 12.0;
+uniform float foam_regional_variation : hint_range(0.0, 1.0, 0.01) = 0.4;
+uniform float foam_detail_size : hint_range(0.05, 3.0, 0.01) = 0.35;
+uniform float foam_detail_strength : hint_range(0.0, 1.0, 0.01) = 0.6;
+uniform float foam_drift_speed : hint_range(0.0, 2.0, 0.01) = 0.2;
+uniform float foam_roughness : hint_range(0.0, 1.0) = 0.75;
+uniform float foam_specular : hint_range(0.0, 1.0) = 0.25;
+uniform float foam_normal_influence : hint_range(0.0, 1.0) = 0.4;
+uniform bool foam_debug_mask = false;
+group_uniforms;
 
 float fresnel(float amount, vec3 normal, vec3 view)
 {
@@ -420,6 +435,10 @@ void vertex() {
     vec2 horizontal = swell_xz + chop_a_xz + chop_b_xz + chop_c_xz + swell_b_xz + swell_c_xz;
     vec4 jacobian = swell_j + chop_a_j + chop_b_j + chop_c_j + swell_b_j + swell_c_j;
 
+    // Read the existing displacement Jacobian; do not modify the wave geometry.
+    wave_area_ratio = (1.0 + jacobian.x) * (1.0 + jacobian.w)
+        - jacobian.y * jacobian.z;
+
     for (int i = 0; i < 8; i++) {
         if (i >= ripple_count)
             break;
@@ -533,8 +552,46 @@ void vertex() {
 	//NORMAL_MAP_DEPTH = normal_strength;
 //}
 
+// Reuse the same smooth signed noise already present in the wave shader.
+// These calls are appearance-only and are never used by the CPU wave sampler.
+float foam_noise(vec2 p) {
+    float n;
+    vec2 unused_gradient;
+    value_noise(p, n, unused_gradient);
+    return n;
+}
+
+float whitecap_mask(vec2 pos, float area_ratio, float normalized_height) {
+    float t = wave_time * foam_drift_speed;
+    vec2 regional_uv = (pos + vec2(0.8, -0.35) * t) / max(foam_regional_size, 0.01);
+    // Independent, irregular regions raise or lower the local formation threshold.
+    float region = foam_noise(regional_uv + vec2(127.3, 49.7));
+    float threshold = foam_compression_threshold + region * foam_regional_variation * 0.5;
+    // Height is only a small bias, and cannot create foam in uncompressed water.
+    threshold += (normalized_height - 0.5) * foam_height_influence;
+    threshold = clamp(threshold, 0.01, 0.98);
+
+    vec2 detail_uv = (pos + vec2(-0.31, 0.67) * t) / max(foam_detail_size, 0.01);
+    float detail_a = foam_noise(detail_uv + vec2(19.2, 73.1));
+    float detail_b = foam_noise(detail_uv * 2.17 + vec2(61.4, 11.8));
+    // Fade fine texture when its cells are smaller than the screen footprint.
+    float footprint = max(length(dFdx(detail_uv)), length(dFdy(detail_uv)));
+    float detail_visibility = 1.0 - smoothstep(0.35, 1.2, footprint);
+    float texture_strength = foam_detail_strength * detail_visibility;
+    float detail = (detail_a * 0.7 + detail_b * 0.3) * texture_strength;
+
+    // Detail perturbs the boundary. Dense cores stay white; edges develop holes.
+    float local_threshold = clamp(threshold + detail * 0.16, 0.01, 0.98);
+    float softness = max(foam_compression_softness, 0.001);
+    float mask = 1.0 - smoothstep(local_threshold - softness, local_threshold, area_ratio);
+    float edge_weight = 4.0 * mask * (1.0 - mask);
+    float holes = smoothstep(0.05, 0.55, -detail_a);
+    mask *= 1.0 - holes * edge_weight * texture_strength * 0.85;
+    return clamp(mask, 0.0, 1.0);
+}
+
 void fragment() {
-    // Keep the existing height normalization and foam mask unchanged.
+    // Keep height normalization for color and optional foam bias.
     float peak = max(
         dot(wave_amplitude, vec4(1.0)) + extra_amplitude.x + extra_amplitude.y,
         0.001
@@ -557,17 +614,26 @@ void fragment() {
     vec2 detail = (detail_a + detail_b) * 0.5;
     vec3 detail_normal = normalize(vec3(detail, sqrt(max(1.0 - dot(detail, detail), 0.0))));
     NORMAL_MAP = detail_normal * 0.5 + 0.5;
-    NORMAL_MAP_DEPTH = normal_strength;
 
     // Subtle grazing-angle tint; actual sky reflections come from Godot's environment.
     float grazing = fresnel(5.0, NORMAL, VIEW);
     water_color = mix(water_color, horizon_tint, grazing * fresnel_strength);
 
-    // Foam remains a separate material layer with the original formation rule.
-    float foam = smoothstep(foam_threshold, foam_threshold + foam_softness,
-        normalized_height) * foam_strength;
+    // Foam is determined by compression, not elevation. Color stays independent.
+    float mask = whitecap_mask(world_pos.xz, wave_area_ratio, normalized_height);
+    float foam = mask * foam_strength;
     ALBEDO = mix(water_color, foam_color, foam);
     METALLIC = 0.0;
-    ROUGHNESS = mix(water_roughness, 0.65, foam);
-    SPECULAR = 0.5;
+    ROUGHNESS = mix(water_roughness, foam_roughness, foam);
+    SPECULAR = mix(0.5, foam_specular, foam);
+    NORMAL_MAP_DEPTH = normal_strength * mix(1.0, foam_normal_influence, foam);
+
+    // White = potential whitecap; black = no whitecap. Ignores foam strength.
+    if (foam_debug_mask) {
+        ALBEDO = vec3(0.0);
+        EMISSION = vec3(mask);
+        ROUGHNESS = 1.0;
+        SPECULAR = 0.0;
+        NORMAL_MAP_DEPTH = 0.0;
+    }
 }
