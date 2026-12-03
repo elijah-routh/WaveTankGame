@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode depth_draw_always, cull_disabled;
+render_mode depth_draw_always, cull_back;
 
 #include "res://Scene/Water/WaterWave.gdshaderinc"
 

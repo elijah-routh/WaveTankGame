@@ -11,6 +11,7 @@ subdivide_depth = 250
 orientation = 1
 
 [node name="WaterPlane" type="MeshInstance3D" unique_id=507181257]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 46, -23)
 cast_shadow = 0
 mesh = SubResource("QuadMesh_x11mi")
 surface_material_override/0 = ExtResource("2_water")
