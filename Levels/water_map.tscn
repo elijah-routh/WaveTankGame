@@ -169,9 +169,15 @@ environment = SubResource("Environment_h2ovn")
 
 [node name="WaterPlane" parent="WorldEnvironment" unique_id=507181257 instance=ExtResource("26_n6eb2")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -5, 0)
-SwellSpeed = 2.0
+SwellBEnabled = true
+SwellCEnabled = true
+GerstnerSteepness = 0.4
+StokesScale = 0.0
+MacroOffsetStrength = 15.0
+RegionalOffsetStrength = 10.0
+LocalOffsetStrength = 5.0
 SwellHeightVariation = 1.0
-ChopHeightVariation = 0.3
+ChopHeightVariation = 1.0
 HeightMax = 1.8
 FreezeWaves = false
 

@@ -16,12 +16,18 @@ uniform float noise_scale = 10.0;
 uniform float height_scale = 0.15;
 
 uniform float wave_time = 0.0;
-// Index 0 is the swell. Indexes 1-3 are the shorter directional chop.
+// Index 0 is the main swell. Indexes 1-3 are the shorter directional chop.
+// extra_* holds swell B and swell C. A zero amplitude skips that crest walk.
 uniform vec4 wave_dir_x = vec4(0.989, 0.196, -0.600, 0.707);
 uniform vec4 wave_dir_z = vec4(0.148, 0.981, 0.800, -0.707);
 uniform vec4 wave_length = vec4(32.0, 11.0, 7.0, 5.0);
 uniform vec4 wave_speed = vec4(6.0, 3.5, 2.5, 2.0);
 uniform vec4 wave_amplitude = vec4(1.4, 0.35, 0.22, 0.12);
+uniform vec2 extra_dir_x = vec2(0.833, 0.980);
+uniform vec2 extra_dir_z = vec2(0.553, -0.199);
+uniform vec2 extra_length = vec2(48.0, 22.0);
+uniform vec2 extra_speed = vec2(7.3, 5.0);
+uniform vec2 extra_amplitude = vec2(0.0, 0.0);
 uniform float swell_height_var = 0.35;
 uniform float chop_height_var = 0.15;
 uniform float swell_spacing_var = 0.6;
@@ -45,6 +51,16 @@ uniform float gerstner_steepness : hint_range(0.0, 2.0, 0.01) = 0.75;
 uniform float stokes_scale : hint_range(0.0, 1.5, 0.01) = 1.0;
 const float STOKES_HEIGHT_CAP = 0.35;
 const float GERSTNER_LOOP_LIMIT = 0.85;
+// Meters added to the swell's along-track distance. Chop and spawned waves do not use this.
+uniform float macro_offset_strength : hint_range(0.0, 30.0, 0.1) = 8.0;
+uniform float macro_region_size : hint_range(1.0, 300.0, 1.0) = 90.0;
+uniform float regional_offset_strength : hint_range(0.0, 30.0, 0.1) = 6.0;
+uniform float regional_region_size : hint_range(1.0, 300.0, 1.0) = 35.0;
+uniform float local_offset_strength : hint_range(0.0, 30.0, 0.1) = 2.0;
+uniform float local_region_size : hint_range(1.0, 300.0, 1.0) = 16.0;
+uniform float domain_warp_strength : hint_range(0.0, 60.0, 0.1) = 20.0;
+uniform float domain_warp_size : hint_range(1.0, 300.0, 1.0) = 70.0;
+uniform float displacement_drift_speed : hint_range(0.0, 1.0, 0.01) = 0.05;
 
 // xy is the world center, z is the faded height, w is age in seconds.
 // ripple_line: xy travel direction, z crest half-length, w is 1 for a straight swell and 0 for a ring.
@@ -144,6 +160,80 @@ vec3 walk_crest(float along, float crest_span) {
 	return vec3(along / span * TAU, 1.0, 1.0);
 }
 
+// Lattice hash. Keep the mix matched with WaterSurface.HashCell.
+float hash_cell(ivec2 c) {
+	uint x = uint(c.x) * 374761393u ^ uint(c.y) * 668265263u;
+	x = x ^ (x >> 16u);
+	x = x * 0x7feb352du;
+	x = x ^ (x >> 15u);
+	x = x * 0x846ca68bu;
+	x = x ^ (x >> 16u);
+	return float(x & 0x00ffffffu) / 16777216.0;
+}
+
+// Signed value noise in -1..1. grad is the derivative with respect to p.
+void value_noise(vec2 p, out float value, out vec2 grad) {
+	vec2 cell = floor(p);
+	vec2 f = p - cell;
+	ivec2 i = ivec2(cell);
+	float a = hash_cell(i);
+	float b = hash_cell(i + ivec2(1, 0));
+	float c = hash_cell(i + ivec2(0, 1));
+	float d = hash_cell(i + ivec2(1, 1));
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec2 du = 6.0 * f * (1.0 - f);
+	float n0 = mix(a, b, u.x);
+	float n1 = mix(c, d, u.x);
+	value = mix(n0, n1, u.y) * 2.0 - 1.0;
+	grad = vec2(du.x * mix(b - a, d - c, u.y), du.y * (n1 - n0)) * 2.0;
+}
+
+// d_warped_x is d(warped.x)/d(pos). d_warped_y is d(warped.y)/d(pos). Seeds match WaterSurface.SwellOffset.
+void add_displacement_layer(
+	vec2 warped,
+	float size,
+	float strength,
+	vec2 seed,
+	vec2 drift,
+	vec2 d_warped_x,
+	vec2 d_warped_y,
+	inout float offset,
+	inout vec2 grad
+) {
+	float s = max(size, 0.01);
+	float n;
+	vec2 g;
+	value_noise(warped / s + seed + drift, n, g);
+	offset += n * strength;
+	vec2 dp_dx = vec2(d_warped_x.x, d_warped_y.x) / s;
+	vec2 dp_dz = vec2(d_warped_x.y, d_warped_y.y) / s;
+	grad += vec2(dot(g, dp_dx), dot(g, dp_dz)) * strength;
+}
+
+// Meters to add to the swell's along-track distance, and the gradient of that offset.
+void swell_displacement(vec2 pos, out float offset, out vec2 grad) {
+	float t = wave_time * displacement_drift_speed;
+	float warp_size = max(domain_warp_size, 0.01);
+	vec2 warp_drift = vec2(t * 0.15, -t * 0.11);
+	float n1;
+	float n2;
+	vec2 g1;
+	vec2 g2;
+	value_noise(pos / warp_size + warp_drift, n1, g1);
+	value_noise(pos / warp_size + warp_drift + vec2(42.7, 89.3), n2, g2);
+	vec2 g1w = g1 / warp_size;
+	vec2 g2w = g2 / warp_size;
+	float bend = domain_warp_strength;
+	vec2 d_warped_x = vec2(1.0 + bend * g1w.x, bend * g1w.y);
+	vec2 d_warped_y = vec2(bend * g2w.x, 1.0 + bend * g2w.y);
+	vec2 warped = pos + vec2(n1, n2) * bend;
+	offset = 0.0;
+	grad = vec2(0.0);
+	add_displacement_layer(warped, macro_region_size, macro_offset_strength, vec2(0.0), vec2(t, t * 0.37), d_warped_x, d_warped_y, offset, grad);
+	add_displacement_layer(warped, regional_region_size, regional_offset_strength, vec2(37.2, 81.6), vec2(-t * 0.6, t * 0.8), d_warped_x, d_warped_y, offset, grad);
+	add_displacement_layer(warped, local_region_size, local_offset_strength, vec2(91.4, 23.7), vec2(t * 0.2, -t * 1.1), d_warped_x, d_warped_y, offset, grad);
+}
+
 void wave_sample(
 	vec2 xz,
 	float dir_x,
@@ -153,16 +243,27 @@ void wave_sample(
 	float amplitude,
 	float height_var,
 	float phase_wobble,
+	float along_offset,
+	vec2 along_grad,
 	out float out_height,
 	out vec2 out_slope,
 	out vec2 out_horizontal,
 	out vec4 out_jacobian
 ) {
+	if (amplitude <= 0.0001) {
+		out_height = 0.0;
+		out_slope = vec2(0.0);
+		out_horizontal = vec2(0.0);
+		out_jacobian = vec4(0.0);
+		return;
+	}
+
 	vec2 direction = vec2(dir_x, dir_z);
 	vec2 side = vec2(-direction.y, direction.x);
 	vec2 broad_dir = vec2(0.6, 0.8);
 	float k = TAU / max(crest_length, 0.01);
-	float along = dot(xz, direction);
+	vec2 d_along = direction + along_grad;
+	float along = dot(xz, direction) + along_offset;
 	vec3 walked = walk_crest(along, crest_length);
 	float spatial_phase = walked.x;
 	float crest_height = walked.y;
@@ -205,9 +306,9 @@ void wave_sample(
 	float dphase_scale = (k / stretch) * (1.0 + phase_wobble * spacing_frequency * cos(wobble_phase));
 	float dwalked = 6.0 * walked_fract * (1.0 - walked_fract) * (k / stretch) / TAU;
 	dphase_scale += (spacing_max - spacing_min) * (hash01(int(walked_index) + 8192) - hash01(int(walked_index) + 8191)) * dwalked;
-	vec2 dphase = direction * dphase_scale;
+	vec2 dphase = d_along * dphase_scale;
 	float dshift = (stagger_max - stagger_min) * (hash01(int(crest_index) + 1) - hash01(int(crest_index))) * dblend;
-	vec2 dcrest = side * crest_scale + direction * dshift * crest_scale;
+	vec2 dcrest = side * crest_scale + d_along * dshift * crest_scale;
 	vec2 denvelope = height_var * cos(crest_phase) * dcrest;
 	denvelope += height_var * 0.5 * cos(broad_phase) * broad_dir * (TAU / max(broad_variation_distance, 0.01));
 	vec2 d_amplitude = amplitude * denvelope * crest_height;
@@ -289,15 +390,28 @@ void vertex() {
     vec4 chop_a_j;
     vec4 chop_b_j;
     vec4 chop_c_j;
-    wave_sample(world_pos.xz, wave_dir_x.x, wave_dir_z.x, wave_length.x, wave_speed.x, wave_amplitude.x, swell_height_var, swell_spacing_var, swell_h, swell_g, swell_xz, swell_j);
-    wave_sample(world_pos.xz, wave_dir_x.y, wave_dir_z.y, wave_length.y, wave_speed.y, wave_amplitude.y, chop_height_var, chop_spacing_var, chop_a_h, chop_a_g, chop_a_xz, chop_a_j);
-    wave_sample(world_pos.xz, wave_dir_x.z, wave_dir_z.z, wave_length.z, wave_speed.z, wave_amplitude.z, chop_height_var, chop_spacing_var, chop_b_h, chop_b_g, chop_b_xz, chop_b_j);
-    wave_sample(world_pos.xz, wave_dir_x.w, wave_dir_z.w, wave_length.w, wave_speed.w, wave_amplitude.w, chop_height_var, chop_spacing_var, chop_c_h, chop_c_g, chop_c_xz, chop_c_j);
+    float swell_offset;
+    vec2 swell_grad;
+    swell_displacement(world_pos.xz, swell_offset, swell_grad);
+    wave_sample(world_pos.xz, wave_dir_x.x, wave_dir_z.x, wave_length.x, wave_speed.x, wave_amplitude.x, swell_height_var, swell_spacing_var, swell_offset, swell_grad, swell_h, swell_g, swell_xz, swell_j);
+    wave_sample(world_pos.xz, wave_dir_x.y, wave_dir_z.y, wave_length.y, wave_speed.y, wave_amplitude.y, chop_height_var, chop_spacing_var, 0.0, vec2(0.0), chop_a_h, chop_a_g, chop_a_xz, chop_a_j);
+    wave_sample(world_pos.xz, wave_dir_x.z, wave_dir_z.z, wave_length.z, wave_speed.z, wave_amplitude.z, chop_height_var, chop_spacing_var, 0.0, vec2(0.0), chop_b_h, chop_b_g, chop_b_xz, chop_b_j);
+    wave_sample(world_pos.xz, wave_dir_x.w, wave_dir_z.w, wave_length.w, wave_speed.w, wave_amplitude.w, chop_height_var, chop_spacing_var, 0.0, vec2(0.0), chop_c_h, chop_c_g, chop_c_xz, chop_c_j);
+    float swell_b_h;
+    float swell_c_h;
+    vec2 swell_b_g;
+    vec2 swell_c_g;
+    vec2 swell_b_xz;
+    vec2 swell_c_xz;
+    vec4 swell_b_j;
+    vec4 swell_c_j;
+    wave_sample(world_pos.xz, extra_dir_x.x, extra_dir_z.x, extra_length.x, extra_speed.x, extra_amplitude.x, swell_height_var, swell_spacing_var, swell_offset, swell_grad, swell_b_h, swell_b_g, swell_b_xz, swell_b_j);
+    wave_sample(world_pos.xz, extra_dir_x.y, extra_dir_z.y, extra_length.y, extra_speed.y, extra_amplitude.y, swell_height_var, swell_spacing_var, swell_offset, swell_grad, swell_c_h, swell_c_g, swell_c_xz, swell_c_j);
 
-    height = swell_h + chop_a_h + chop_b_h + chop_c_h;
-    vec2 gradient = swell_g + chop_a_g + chop_b_g + chop_c_g;
-    vec2 horizontal = swell_xz + chop_a_xz + chop_b_xz + chop_c_xz;
-    vec4 jacobian = swell_j + chop_a_j + chop_b_j + chop_c_j;
+    height = swell_h + chop_a_h + chop_b_h + chop_c_h + swell_b_h + swell_c_h;
+    vec2 gradient = swell_g + chop_a_g + chop_b_g + chop_c_g + swell_b_g + swell_c_g;
+    vec2 horizontal = swell_xz + chop_a_xz + chop_b_xz + chop_c_xz + swell_b_xz + swell_c_xz;
+    vec4 jacobian = swell_j + chop_a_j + chop_b_j + chop_c_j + swell_b_j + swell_c_j;
 
     for (int i = 0; i < 8; i++) {
         if (i >= ripple_count)
@@ -414,7 +528,7 @@ void vertex() {
 
 void fragment() {
     float peak = max(
-        dot(wave_amplitude, vec4(1.0)),
+        dot(wave_amplitude, vec4(1.0)) + extra_amplitude.x + extra_amplitude.y,
         0.001
     );
 

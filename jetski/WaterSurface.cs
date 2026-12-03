@@ -12,6 +12,20 @@ public partial class WaterSurface : MeshInstance3D
     [Export] public float SwellSpeed = 6f;
     [Export] public float SwellAmplitude = 1.4f;
 
+    [ExportGroup("Swell B")]
+    [Export] public bool SwellBEnabled = false;
+    [Export] public Vector2 SwellDirectionB = new(0.83f, 0.55f);
+    [Export] public float SwellLengthB = 48f;
+    [Export] public float SwellSpeedB = 7.3f;
+    [Export] public float SwellAmplitudeB = 0.7f;
+
+    [ExportGroup("Swell C")]
+    [Export] public bool SwellCEnabled = false;
+    [Export] public Vector2 SwellDirectionC = new(0.98f, -0.2f);
+    [Export] public float SwellLengthC = 22f;
+    [Export] public float SwellSpeedC = 5f;
+    [Export] public float SwellAmplitudeC = 0.45f;
+
     [ExportGroup("Chop")]
     [Export] public Vector2 ChopDirectionA = new(0.2f, 1f);
     [Export] public float ChopLengthA = 11f;
@@ -31,6 +45,17 @@ public partial class WaterSurface : MeshInstance3D
     [ExportGroup("Shape")]
     [Export] public float GerstnerSteepness = 0.75f;
     [Export] public float StokesScale = 1f;
+
+    [ExportGroup("Swell Displacement")]
+    [Export] public float MacroOffsetStrength = 8f;
+    [Export] public float MacroRegionSize = 90f;
+    [Export] public float RegionalOffsetStrength = 6f;
+    [Export] public float RegionalRegionSize = 35f;
+    [Export] public float LocalOffsetStrength = 2f;
+    [Export] public float LocalRegionSize = 16f;
+    [Export] public float DomainWarpStrength = 20f;
+    [Export] public float DomainWarpSize = 70f;
+    [Export] public float DisplacementDriftSpeed = 0.05f;
 
     [ExportGroup("Variation")]
     [Export] public float SwellHeightVariation = 0.35f;
@@ -69,10 +94,12 @@ public partial class WaterSurface : MeshInstance3D
     private Color[] _colors;
     private bool _cpuReady;
 
-    private readonly Vector2[] _direction = new Vector2[4];
-    private readonly float[] _length = new float[4];
-    private readonly float[] _speed = new float[4];
-    private readonly float[] _amplitude = new float[4];
+    private const int WaveCount = 6;
+
+    private readonly Vector2[] _direction = new Vector2[WaveCount];
+    private readonly float[] _length = new float[WaveCount];
+    private readonly float[] _speed = new float[WaveCount];
+    private readonly float[] _amplitude = new float[WaveCount];
     private float _peak = 1f;
 
     private const int MaxRipples = 8;
@@ -206,7 +233,7 @@ public partial class WaterSurface : MeshInstance3D
             rest = target - OceanHorizontal(rest.X, rest.Y);
 
         float height = 0f;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < WaveCount; i++)
             height += SampleWave(i, rest.X, rest.Y).Height;
 
         for (int i = 0; i < _rippleCount; i++)
@@ -218,7 +245,7 @@ public partial class WaterSurface : MeshInstance3D
     private Vector2 OceanHorizontal(float worldX, float worldZ)
     {
         Vector2 horizontal = Vector2.Zero;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < WaveCount; i++)
             horizontal += SampleWave(i, worldX, worldZ).Horizontal;
 
         return horizontal;
@@ -276,8 +303,12 @@ public partial class WaterSurface : MeshInstance3D
 
     private WavePoint SampleWave(int index, float worldX, float worldZ)
     {
-        float heightVar = index == 0 ? SwellHeightVariation : ChopHeightVariation;
-        float phaseWobble = index == 0 ? SwellSpacingVariation : ChopSpacingVariation;
+        if (_amplitude[index] <= 0.0001f)
+            return new WavePoint(0f, Vector2.Zero);
+
+        bool swell = index == 0 || index >= 4;
+        float heightVar = swell ? SwellHeightVariation : ChopHeightVariation;
+        float phaseWobble = swell ? SwellSpacingVariation : ChopSpacingVariation;
         float crestDistance = Mathf.Max(CrestVariationDistance, 0.01f);
         float broadDistance = Mathf.Max(BroadVariationDistance, 0.01f);
 
@@ -286,6 +317,8 @@ public partial class WaterSurface : MeshInstance3D
         Vector2 broadDirection = new(0.6f, 0.8f);
         float k = Mathf.Tau / Mathf.Max(_length[index], 0.01f);
         float along = worldX * direction.X + worldZ * direction.Y;
+        if (swell)
+            along += SwellOffset(worldX, worldZ);
         WalkCrest(along, _length[index], out float spatialPhase, out float heightScale);
         int walkedIndex = Mathf.FloorToInt(spatialPhase / Mathf.Tau);
         float walkedFraction = spatialPhase / Mathf.Tau - walkedIndex;
@@ -319,6 +352,59 @@ public partial class WaterSurface : MeshInstance3D
             steepness = Mathf.Min(steepness, GerstnerLoopLimit / loop);
 
         return new WavePoint(height, direction * (steepness * localA * cosine));
+    }
+
+    // Lattice hash. Keep the mix matched with hash_cell in Water.gdshader.
+    private static float HashCell(int ix, int iy)
+    {
+        unchecked
+        {
+            uint x = (uint)ix * 374761393u ^ (uint)iy * 668265263u;
+            x ^= x >> 16;
+            x *= 0x7feb352du;
+            x ^= x >> 15;
+            x *= 0x846ca68bu;
+            x ^= x >> 16;
+            return (x & 0x00ffffff) / 16777216f;
+        }
+    }
+
+    // Signed value noise in -1..1. Keep the interpolation matched with value_noise in Water.gdshader.
+    private static float ValueNoise(float x, float y)
+    {
+        int ix = Mathf.FloorToInt(x);
+        int iy = Mathf.FloorToInt(y);
+        float fx = x - ix;
+        float fy = y - iy;
+        float ux = fx * fx * (3f - 2f * fx);
+        float uy = fy * fy * (3f - 2f * fy);
+        float a = HashCell(ix, iy);
+        float b = HashCell(ix + 1, iy);
+        float c = HashCell(ix, iy + 1);
+        float d = HashCell(ix + 1, iy + 1);
+        float n0 = Mathf.Lerp(a, b, ux);
+        float n1 = Mathf.Lerp(c, d, ux);
+        return Mathf.Lerp(n0, n1, uy) * 2f - 1f;
+    }
+
+    private float DisplacementLayer(float x, float z, float size, float strength, float seedX, float seedZ, float driftX, float driftZ)
+    {
+        float scale = Mathf.Max(size, 0.01f);
+        return ValueNoise(x / scale + seedX + driftX, z / scale + seedZ + driftZ) * strength;
+    }
+
+    // Meters added to the swell's along-track distance. Seeds match swell_displacement in Water.gdshader.
+    private float SwellOffset(float worldX, float worldZ)
+    {
+        float t = WaveTime * DisplacementDriftSpeed;
+        float warpSize = Mathf.Max(DomainWarpSize, 0.01f);
+        float n1 = ValueNoise(worldX / warpSize + t * 0.15f, worldZ / warpSize - t * 0.11f);
+        float n2 = ValueNoise(worldX / warpSize + t * 0.15f + 42.7f, worldZ / warpSize - t * 0.11f + 89.3f);
+        float warpedX = worldX + n1 * DomainWarpStrength;
+        float warpedZ = worldZ + n2 * DomainWarpStrength;
+        return DisplacementLayer(warpedX, warpedZ, MacroRegionSize, MacroOffsetStrength, 0f, 0f, t, t * 0.37f)
+            + DisplacementLayer(warpedX, warpedZ, RegionalRegionSize, RegionalOffsetStrength, 37.2f, 81.6f, -t * 0.6f, t * 0.8f)
+            + DisplacementLayer(warpedX, warpedZ, LocalRegionSize, LocalOffsetStrength, 91.4f, 23.7f, t * 0.2f, -t * 1.1f);
     }
 
     // Stable 0-1 value for a crest. The shader hash01 function must stay identical.
@@ -418,10 +504,13 @@ public partial class WaterSurface : MeshInstance3D
         WriteWave(1, ChopDirectionA, ChopLengthA, ChopSpeedA, Mathf.Min(Mathf.Max(ChopAmplitudeA, 0f), chopCap));
         WriteWave(2, ChopDirectionB, ChopLengthB, ChopSpeedB, Mathf.Min(Mathf.Max(ChopAmplitudeB, 0f), chopCap));
         WriteWave(3, ChopDirectionC, ChopLengthC, ChopSpeedC, Mathf.Min(Mathf.Max(ChopAmplitudeC, 0f), chopCap));
+        WriteWave(4, SwellDirectionB, SwellLengthB, SwellSpeedB, SwellBEnabled ? Mathf.Max(SwellAmplitudeB, 0f) : 0f);
+        WriteWave(5, SwellDirectionC, SwellLengthC, SwellSpeedC, SwellCEnabled ? Mathf.Max(SwellAmplitudeC, 0f) : 0f);
 
-        _peak = (_amplitude[0] * (1f + SwellHeightVariation * 1.5f)
+        float heightScale = Mathf.Max(Mathf.Abs(HeightMin), Mathf.Abs(HeightMax));
+        _peak = ((_amplitude[0] + _amplitude[4] + _amplitude[5]) * (1f + SwellHeightVariation * 1.5f)
             + (_amplitude[1] + _amplitude[2] + _amplitude[3]) * (1f + ChopHeightVariation * 1.5f))
-            * Mathf.Max(Mathf.Abs(HeightMin), Mathf.Abs(HeightMax));
+            * heightScale;
     }
 
     private void WriteWave(int index, Vector2 direction, float length, float speed, float amplitude)
@@ -483,6 +572,11 @@ public partial class WaterSurface : MeshInstance3D
             _speed[0], _speed[1], _speed[2], _speed[3]));
         _shader.SetShaderParameter("wave_amplitude", new Vector4(
             _amplitude[0], _amplitude[1], _amplitude[2], _amplitude[3]));
+        _shader.SetShaderParameter("extra_dir_x", new Vector2(_direction[4].X, _direction[5].X));
+        _shader.SetShaderParameter("extra_dir_z", new Vector2(_direction[4].Y, _direction[5].Y));
+        _shader.SetShaderParameter("extra_length", new Vector2(_length[4], _length[5]));
+        _shader.SetShaderParameter("extra_speed", new Vector2(_speed[4], _speed[5]));
+        _shader.SetShaderParameter("extra_amplitude", new Vector2(_amplitude[4], _amplitude[5]));
         _shader.SetShaderParameter("swell_height_var", SwellHeightVariation);
         _shader.SetShaderParameter("chop_height_var", ChopHeightVariation);
         _shader.SetShaderParameter("swell_spacing_var", SwellSpacingVariation);
@@ -502,6 +596,15 @@ public partial class WaterSurface : MeshInstance3D
         _shader.SetShaderParameter("spacing_max", SpacingMax);
         _shader.SetShaderParameter("gerstner_steepness", Mathf.Max(GerstnerSteepness, 0f));
         _shader.SetShaderParameter("stokes_scale", Mathf.Max(StokesScale, 0f));
+        _shader.SetShaderParameter("macro_offset_strength", MacroOffsetStrength);
+        _shader.SetShaderParameter("macro_region_size", Mathf.Max(MacroRegionSize, 0.01f));
+        _shader.SetShaderParameter("regional_offset_strength", RegionalOffsetStrength);
+        _shader.SetShaderParameter("regional_region_size", Mathf.Max(RegionalRegionSize, 0.01f));
+        _shader.SetShaderParameter("local_offset_strength", LocalOffsetStrength);
+        _shader.SetShaderParameter("local_region_size", Mathf.Max(LocalRegionSize, 0.01f));
+        _shader.SetShaderParameter("domain_warp_strength", DomainWarpStrength);
+        _shader.SetShaderParameter("domain_warp_size", Mathf.Max(DomainWarpSize, 0.01f));
+        _shader.SetShaderParameter("displacement_drift_speed", DisplacementDriftSpeed);
         _shader.SetShaderParameter("ripple_count", _rippleCount);
         _shader.SetShaderParameter("ripple_state", _rippleState);
         _shader.SetShaderParameter("ripple_line", _rippleLine);

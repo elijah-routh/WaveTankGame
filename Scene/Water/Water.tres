@@ -1,4 +1,4 @@
-[gd_resource type="ShaderMaterial" format=3 uid="uid://c2annvlx0vtgx"]
+[gd_resource type="ShaderMaterial" format=4 uid="uid://c2annvlx0vtgx"]
 
 [ext_resource type="Shader" uid="uid://byyagyldc66qw" path="res://Scene/Water/Water.gdshader" id="1_uxnik"]
 
@@ -52,6 +52,11 @@ shader_parameter/wave_dir_z = Vector4(0.148, 0.981, 0.8, -0.707)
 shader_parameter/wave_length = Vector4(32, 11, 7, 5)
 shader_parameter/wave_speed = Vector4(6, 3.5, 2.5, 2)
 shader_parameter/wave_amplitude = Vector4(1.4, 0.35, 0.22, 0.12)
+shader_parameter/extra_dir_x = Vector2(0.833, 0.98)
+shader_parameter/extra_dir_z = Vector2(0.553, -0.199)
+shader_parameter/extra_length = Vector2(48, 22)
+shader_parameter/extra_speed = Vector2(7.3, 5)
+shader_parameter/extra_amplitude = Vector2(0, 0)
 shader_parameter/swell_height_var = 0.35
 shader_parameter/chop_height_var = 0.15
 shader_parameter/swell_spacing_var = 0.6
@@ -71,6 +76,19 @@ shader_parameter/spacing_min = -0.45
 shader_parameter/spacing_max = 0.45
 shader_parameter/gerstner_steepness = 0.75
 shader_parameter/stokes_scale = 1.0
+shader_parameter/macro_offset_strength = 8.0
+shader_parameter/macro_region_size = 90.0
+shader_parameter/regional_offset_strength = 6.0
+shader_parameter/regional_region_size = 35.0
+shader_parameter/local_offset_strength = 2.0
+shader_parameter/local_region_size = 16.0
+shader_parameter/domain_warp_strength = 20.0
+shader_parameter/domain_warp_size = 70.0
+shader_parameter/displacement_drift_speed = 0.05
+shader_parameter/ripple_count = 0
+shader_parameter/ripple_state = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/ripple_line = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/ripple_shape = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 shader_parameter/color_deep = Color(0, 0, 0, 1)
 shader_parameter/color_shallow = Color(0, 0, 0, 1)
 shader_parameter/beers_law = 2.0
