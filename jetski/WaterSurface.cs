@@ -71,6 +71,21 @@ public partial class WaterSurface : MeshInstance3D
     private readonly float[] _amplitude = new float[4];
     private float _peak = 1f;
 
+    private const int MaxRipples = 8;
+    private readonly Vector2[] _rippleCenter = new Vector2[MaxRipples];
+    private readonly float[] _rippleHeight = new float[MaxRipples];
+    private readonly float[] _rippleAge = new float[MaxRipples];
+    private readonly float[] _rippleDuration = new float[MaxRipples];
+    private readonly Vector2[] _rippleTravel = new Vector2[MaxRipples];
+    private readonly float[] _rippleSpan = new float[MaxRipples];
+    private readonly float[] _rippleWavelength = new float[MaxRipples];
+    private readonly float[] _rippleSpeed = new float[MaxRipples];
+    private readonly float[] _rippleWidth = new float[MaxRipples];
+    private readonly Vector4[] _rippleState = new Vector4[MaxRipples];
+    private readonly Vector4[] _rippleLine = new Vector4[MaxRipples];
+    private readonly Vector4[] _rippleShape = new Vector4[MaxRipples];
+    private int _rippleCount;
+
     public override void _Ready()
     {
         AddToGroup("water_surface");
@@ -101,6 +116,7 @@ public partial class WaterSurface : MeshInstance3D
         if (!FreezeWaves)
             WaveTime += (float)delta;
 
+        AdvanceRipples((float)delta);
         RebuildWaveSet();
         PushShaderParameters();
 
@@ -108,6 +124,73 @@ public partial class WaterSurface : MeshInstance3D
             return;
 
         UpdateCpuMesh();
+    }
+
+    /// <summary>
+    /// Raises a ring at a world point. It spreads outward in every direction.
+    /// Height is meters at the start. The ring is gone after duration seconds.
+    /// Eight waves can be alive at once; a ninth replaces the oldest.
+    /// </summary>
+    public void SpawnWave(Vector3 worldPosition, float height, float duration, float wavelength, float speed, float width)
+    {
+        AddRipple(new Vector2(worldPosition.X, worldPosition.Z), Vector2.Zero, 0f, height, duration, wavelength, speed, width);
+    }
+
+    /// <summary>
+    /// Sends a straight swell along direction from origin. Length is the crest width in meters, centered on origin.
+    /// Height is meters at the start. The swell is gone after duration seconds.
+    /// </summary>
+    public void SpawnLineWave(Vector3 origin, Vector3 direction, float length, float height, float duration, float wavelength, float speed, float width)
+    {
+        Vector2 travel = new Vector2(direction.X, direction.Z);
+        if (travel.LengthSquared() < 0.0001f)
+            return;
+
+        AddRipple(
+            new Vector2(origin.X, origin.Z),
+            travel.Normalized(),
+            Mathf.Max(length, 0.5f) * 0.5f,
+            height,
+            duration,
+            wavelength,
+            speed,
+            width
+        );
+    }
+
+    private void AddRipple(Vector2 center, Vector2 travel, float halfLength, float height, float duration, float wavelength, float speed, float width)
+    {
+        if (duration <= 0.01f)
+            return;
+
+        if (_rippleCount >= MaxRipples)
+        {
+            for (int i = 1; i < _rippleCount; i++)
+            {
+                _rippleCenter[i - 1] = _rippleCenter[i];
+                _rippleTravel[i - 1] = _rippleTravel[i];
+                _rippleSpan[i - 1] = _rippleSpan[i];
+                _rippleWavelength[i - 1] = _rippleWavelength[i];
+                _rippleSpeed[i - 1] = _rippleSpeed[i];
+                _rippleWidth[i - 1] = _rippleWidth[i];
+                _rippleHeight[i - 1] = _rippleHeight[i];
+                _rippleAge[i - 1] = _rippleAge[i];
+                _rippleDuration[i - 1] = _rippleDuration[i];
+            }
+
+            _rippleCount = MaxRipples - 1;
+        }
+
+        _rippleCenter[_rippleCount] = center;
+        _rippleTravel[_rippleCount] = travel;
+        _rippleSpan[_rippleCount] = halfLength;
+        _rippleWavelength[_rippleCount] = Mathf.Max(wavelength, 0.5f);
+        _rippleSpeed[_rippleCount] = speed;
+        _rippleWidth[_rippleCount] = Mathf.Max(width, 0.5f);
+        _rippleHeight[_rippleCount] = height;
+        _rippleAge[_rippleCount] = 0f;
+        _rippleDuration[_rippleCount] = duration;
+        _rippleCount++;
     }
 
     public float HeightAt(float worldX, float worldZ)
@@ -333,6 +416,60 @@ public partial class WaterSurface : MeshInstance3D
         _shader.SetShaderParameter("height_spacing", HeightSpacing);
         _shader.SetShaderParameter("spacing_min", SpacingMin);
         _shader.SetShaderParameter("spacing_max", SpacingMax);
+        _shader.SetShaderParameter("ripple_count", _rippleCount);
+        _shader.SetShaderParameter("ripple_state", _rippleState);
+        _shader.SetShaderParameter("ripple_line", _rippleLine);
+        _shader.SetShaderParameter("ripple_shape", _rippleShape);
+    }
+
+    private void AdvanceRipples(float delta)
+    {
+        int write = 0;
+        for (int i = 0; i < _rippleCount; i++)
+        {
+            float age = _rippleAge[i] + delta;
+            if (age >= _rippleDuration[i])
+                continue;
+
+            float life = 1f - age / _rippleDuration[i];
+            _rippleCenter[write] = _rippleCenter[i];
+            _rippleTravel[write] = _rippleTravel[i];
+            _rippleSpan[write] = _rippleSpan[i];
+            _rippleWavelength[write] = _rippleWavelength[i];
+            _rippleSpeed[write] = _rippleSpeed[i];
+            _rippleWidth[write] = _rippleWidth[i];
+            _rippleHeight[write] = _rippleHeight[i];
+            _rippleAge[write] = age;
+            _rippleDuration[write] = _rippleDuration[i];
+            _rippleState[write] = new Vector4(
+                _rippleCenter[i].X,
+                _rippleCenter[i].Y,
+                _rippleHeight[i] * life,
+                age
+            );
+            float straight = _rippleSpan[i] > 0f ? 1f : 0f;
+            _rippleLine[write] = new Vector4(
+                _rippleTravel[i].X,
+                _rippleTravel[i].Y,
+                _rippleSpan[i],
+                straight
+            );
+            _rippleShape[write] = new Vector4(
+                _rippleWavelength[i],
+                _rippleSpeed[i],
+                _rippleWidth[i],
+                0f
+            );
+            write++;
+        }
+
+        _rippleCount = write;
+        for (int i = write; i < MaxRipples; i++)
+        {
+            _rippleState[i] = Vector4.Zero;
+            _rippleLine[i] = Vector4.Zero;
+            _rippleShape[i] = Vector4.Zero;
+        }
     }
 
     private void EnsureCpuMesh()

@@ -40,6 +40,14 @@ uniform float height_spacing = 1.0;
 uniform float spacing_min = -0.45;
 uniform float spacing_max = 0.45;
 
+// xy is the world center, z is the faded height, w is age in seconds.
+// ripple_line: xy travel direction, z crest half-length, w is 1 for a straight swell and 0 for a ring.
+// ripple_shape: x wavelength, y speed, z thickness.
+uniform int ripple_count = 0;
+uniform vec4 ripple_state[8];
+uniform vec4 ripple_line[8];
+uniform vec4 ripple_shape[8];
+
 uniform vec4 color_deep : source_color; // Deep depth color
 uniform vec4 color_shallow : source_color; // Shallow depth color
 uniform float beers_law = 2.0; // Beer's law application
@@ -187,6 +195,37 @@ vec3 wave_sample(
 	return vec3(displaced, slope.x, slope.y);
 }
 
+// One crest moving through a gaussian packet. Height is already faded by the remaining lifetime.
+vec3 ripple_packet(float signed_distance, float travel, float amplitude, vec2 slope_direction, float end_fade, float wavelength, float thickness) {
+	float width = max(thickness, 0.5);
+	float along = (signed_distance - travel) / width;
+	float bell = exp(-along * along) * end_fade;
+	float k = TAU / max(wavelength, 0.5);
+	float phase = (signed_distance - travel) * k;
+	float crest = cos(phase);
+	float flank = sin(phase);
+	float displaced = amplitude * bell * crest;
+	float dbell = exp(-along * along) * end_fade * (-2.0 * along) / width;
+	float slope_along = amplitude * (dbell * crest - bell * flank * k);
+	return vec3(displaced, slope_direction * slope_along);
+}
+
+vec3 ripple_sample(vec2 xz, vec4 state, vec4 line, vec4 shape) {
+	float travel = state.w * shape.y;
+	vec2 delta = xz - state.xy;
+	if (line.w < 0.5) {
+		float radius = length(delta);
+		vec2 direction = delta / max(radius, 0.001);
+		return ripple_packet(radius, travel, state.z, direction, 1.0, shape.x, shape.z);
+	}
+
+	float across = abs(delta.x * -line.y + delta.y * line.x);
+	float half_length = max(line.z, 0.5);
+	float end_fade = 1.0 - smoothstep(half_length * 0.8, half_length, across);
+	float along = dot(delta, line.xy);
+	return ripple_packet(along, travel, state.z, line.xy, end_fade, shape.x, shape.z);
+}
+
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 
@@ -197,9 +236,17 @@ void vertex() {
     vec3 chop_c = wave_sample(world_pos.xz, wave_dir_x.w, wave_dir_z.w, wave_length.w, wave_speed.w, wave_amplitude.w, chop_height_var, chop_spacing_var);
 
     height = swell.x + chop_a.x + chop_b.x + chop_c.x;
-    VERTEX.y += height;
-
     vec2 gradient = swell.yz + chop_a.yz + chop_b.yz + chop_c.yz;
+
+    for (int i = 0; i < 8; i++) {
+        if (i >= ripple_count)
+            break;
+        vec3 ripple = ripple_sample(world_pos.xz, ripple_state[i], ripple_line[i], ripple_shape[i]);
+        height += ripple.x;
+        gradient += ripple.yz;
+    }
+
+    VERTEX.y += height;
 
     // Reconstruct the surface normal and tangent frame.
     NORMAL = normalize(vec3(
