@@ -200,7 +200,43 @@ public partial class WaterSurface : MeshInstance3D
         for (int i = 0; i < 4; i++)
             height += SampleWave(i, worldX, worldZ);
 
+        for (int i = 0; i < _rippleCount; i++)
+            height += SampleRipple(i, worldX, worldZ);
+
         return GlobalPosition.Y + height;
+    }
+
+    // Keep this matched with ripple_packet in Water.gdshader.
+    private float SampleRipple(int index, float worldX, float worldZ)
+    {
+        float life = 1f - _rippleAge[index] / Mathf.Max(_rippleDuration[index], 0.01f);
+        if (life <= 0f)
+            return 0f;
+
+        Vector2 delta = new Vector2(worldX, worldZ) - _rippleCenter[index];
+        float travel = _rippleAge[index] * _rippleSpeed[index];
+        float signedDistance;
+        float endFade = 1f;
+
+        if (_rippleSpan[index] > 0f)
+        {
+            Vector2 travelDirection = _rippleTravel[index];
+            signedDistance = delta.Dot(travelDirection);
+            float across = Mathf.Abs(delta.X * -travelDirection.Y + delta.Y * travelDirection.X);
+            float halfLength = Mathf.Max(_rippleSpan[index], 0.5f);
+            endFade = 1f - Mathf.SmoothStep(halfLength * 0.8f, halfLength, across);
+        }
+        else
+        {
+            signedDistance = delta.Length();
+        }
+
+        float width = Mathf.Max(_rippleWidth[index], 0.5f);
+        float along = (signedDistance - travel) / width;
+        float bell = Mathf.Exp(-along * along) * endFade;
+        float k = Mathf.Tau / Mathf.Max(_rippleWavelength[index], 0.5f);
+        float phase = (signedDistance - travel) * k;
+        return _rippleHeight[index] * life * bell * Mathf.Cos(phase);
     }
 
     private float SampleWave(int index, float worldX, float worldZ)

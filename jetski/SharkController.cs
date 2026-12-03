@@ -34,8 +34,6 @@ public partial class SharkController : JetskiController
         Vector3 cameraRight = cameraForward.Cross(Vector3.Up);
         Vector3 wish = cameraForward * throttle + cameraRight * steer;
 
-        float previousHeading = Heading;
-
         if (wish.LengthSquared() > 0.0001f)
         {
             float desiredYaw = Mathf.Atan2(-wish.X, -wish.Z);
@@ -47,13 +45,9 @@ public partial class SharkController : JetskiController
         if (IsAirborne)
             return;
 
-        float yawDelta = Mathf.AngleDifference(previousHeading, Heading);
         Vector3 forward = new Vector3(-Mathf.Sin(Heading), 0f, -Mathf.Cos(Heading));
         Vector3 right = forward.Cross(Vector3.Up);
         Vector3 horizontal = new Vector3(Velocity.X, 0f, Velocity.Z);
-
-        if (horizontal.LengthSquared() > 0f)
-            horizontal = horizontal.Rotated(Vector3.Up, yawDelta);
 
         float forwardSpeed = horizontal.Dot(forward);
         float sideSpeed = horizontal.Dot(right);
