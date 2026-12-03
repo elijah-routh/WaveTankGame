@@ -28,6 +28,10 @@ public partial class WaterSurface : MeshInstance3D
     [Export] public float ChopSpeedC = 2f;
     [Export] public float ChopAmplitudeC = 0.12f;
 
+    [ExportGroup("Shape")]
+    [Export] public float GerstnerSteepness = 0.75f;
+    [Export] public float StokesScale = 1f;
+
     [ExportGroup("Variation")]
     [Export] public float SwellHeightVariation = 0.35f;
     [Export] public float ChopHeightVariation = 0.15f;
@@ -195,15 +199,29 @@ public partial class WaterSurface : MeshInstance3D
 
     public float HeightAt(float worldX, float worldZ)
     {
-        float height = 0f;
+        // The mesh vertex slides toward the crest, so the water at this point started up-wave of it.
+        Vector2 target = new(worldX, worldZ);
+        Vector2 rest = target;
+        for (int iteration = 0; iteration < 8; iteration++)
+            rest = target - OceanHorizontal(rest.X, rest.Y);
 
+        float height = 0f;
         for (int i = 0; i < 4; i++)
-            height += SampleWave(i, worldX, worldZ);
+            height += SampleWave(i, rest.X, rest.Y).Height;
 
         for (int i = 0; i < _rippleCount; i++)
-            height += SampleRipple(i, worldX, worldZ);
+            height += SampleRipple(i, rest.X, rest.Y);
 
         return GlobalPosition.Y + height;
+    }
+
+    private Vector2 OceanHorizontal(float worldX, float worldZ)
+    {
+        Vector2 horizontal = Vector2.Zero;
+        for (int i = 0; i < 4; i++)
+            horizontal += SampleWave(i, worldX, worldZ).Horizontal;
+
+        return horizontal;
     }
 
     // Keep this matched with ripple_packet in Water.gdshader.
@@ -239,7 +257,24 @@ public partial class WaterSurface : MeshInstance3D
         return _rippleHeight[index] * life * bell * Mathf.Cos(phase);
     }
 
-    private float SampleWave(int index, float worldX, float worldZ)
+    private readonly struct WavePoint
+    {
+        public WavePoint(float height, Vector2 horizontal)
+        {
+            Height = height;
+            Horizontal = horizontal;
+        }
+
+        public float Height { get; }
+        public Vector2 Horizontal { get; }
+    }
+
+    // Stokes harmonic stays within this fraction of the local height, matching STOKES_HEIGHT_CAP.
+    private const float StokesHeightCap = 0.35f;
+    // Gerstner steepness stays under this multiple of 1/(kA), matching GERSTNER_LOOP_LIMIT.
+    private const float GerstnerLoopLimit = 0.85f;
+
+    private WavePoint SampleWave(int index, float worldX, float worldZ)
     {
         float heightVar = index == 0 ? SwellHeightVariation : ChopHeightVariation;
         float phaseWobble = index == 0 ? SwellSpacingVariation : ChopSpacingVariation;
@@ -269,8 +304,21 @@ public partial class WaterSurface : MeshInstance3D
         float broadPhase = (worldX * broadDirection.X + worldZ * broadDirection.Y) * Mathf.Tau / broadDistance
             - WaveTime * BroadVariationSpeed;
         float envelope = 1f + heightVar * Mathf.Sin(crestPhase) + heightVar * 0.5f * Mathf.Sin(broadPhase);
+        float stretch = Mathf.Max(0.25f, 1f + (heightScale - 1f) * HeightSpacing);
+        float localA = _amplitude[index] * envelope * heightScale;
+        float localK = k / stretch;
+        float harmonic = 0.5f * Mathf.Max(StokesScale, 0f) * localK * localA * localA;
+        harmonic = Mathf.Min(harmonic, Mathf.Abs(localA) * StokesHeightCap);
+        float sine = Mathf.Sin(phase);
+        float cosine = Mathf.Cos(phase);
+        float height = localA * sine - harmonic * Mathf.Cos(2f * phase);
 
-        return Mathf.Sin(phase) * _amplitude[index] * envelope * heightScale;
+        float loop = localK * Mathf.Abs(localA);
+        float steepness = Mathf.Max(GerstnerSteepness, 0f);
+        if (loop > 0.0001f)
+            steepness = Mathf.Min(steepness, GerstnerLoopLimit / loop);
+
+        return new WavePoint(height, direction * (steepness * localA * cosine));
     }
 
     // Stable 0-1 value for a crest. The shader hash01 function must stay identical.
@@ -452,6 +500,8 @@ public partial class WaterSurface : MeshInstance3D
         _shader.SetShaderParameter("height_spacing", HeightSpacing);
         _shader.SetShaderParameter("spacing_min", SpacingMin);
         _shader.SetShaderParameter("spacing_max", SpacingMax);
+        _shader.SetShaderParameter("gerstner_steepness", Mathf.Max(GerstnerSteepness, 0f));
+        _shader.SetShaderParameter("stokes_scale", Mathf.Max(StokesScale, 0f));
         _shader.SetShaderParameter("ripple_count", _rippleCount);
         _shader.SetShaderParameter("ripple_state", _rippleState);
         _shader.SetShaderParameter("ripple_line", _rippleLine);

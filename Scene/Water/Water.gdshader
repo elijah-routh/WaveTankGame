@@ -39,6 +39,12 @@ uniform float height_max = 1.45;
 uniform float height_spacing = 1.0;
 uniform float spacing_min = -0.45;
 uniform float spacing_max = 0.45;
+// Sideways pull toward each crest. 0 leaves a sine. Tall crests are clamped before the mesh loops.
+uniform float gerstner_steepness : hint_range(0.0, 2.0, 0.01) = 0.75;
+// 1 is the second-order Stokes harmonic. The harmonic is capped at a fraction of the local height.
+uniform float stokes_scale : hint_range(0.0, 1.5, 0.01) = 1.0;
+const float STOKES_HEIGHT_CAP = 0.35;
+const float GERSTNER_LOOP_LIMIT = 0.85;
 
 // xy is the world center, z is the faded height, w is age in seconds.
 // ripple_line: xy travel direction, z crest half-length, w is 1 for a straight swell and 0 for a ring.
@@ -87,7 +93,8 @@ float edge(float depth){
 
 // Height along the crest, then a slower pulse on another axis so the tall spots do not form a stripe.
 // Phase wobble stretches and bunches the distance between crests.
-// Returns (height, dH/dx, dH/dz). Keep this matched with WaterSurface.SampleWave.
+// Height is a sine plus a Stokes harmonic, and the crest is pinched by a Gerstner shift.
+// Keep this matched with WaterSurface.SampleWave.
 // Same integer hash as WaterSurface.Hash01.
 float hash01(int n) {
 	uint x = uint(n);
@@ -137,7 +144,7 @@ vec3 walk_crest(float along, float crest_span) {
 	return vec3(along / span * TAU, 1.0, 1.0);
 }
 
-vec3 wave_sample(
+void wave_sample(
 	vec2 xz,
 	float dir_x,
 	float dir_z,
@@ -145,7 +152,11 @@ vec3 wave_sample(
 	float speed,
 	float amplitude,
 	float height_var,
-	float phase_wobble
+	float phase_wobble,
+	out float out_height,
+	out vec2 out_slope,
+	out vec2 out_horizontal,
+	out vec4 out_jacobian
 ) {
 	vec2 direction = vec2(dir_x, dir_z);
 	vec2 side = vec2(-direction.y, direction.x);
@@ -181,7 +192,15 @@ vec3 wave_sample(
 
 	float s = sin(phase);
 	float c = cos(phase);
-	float displaced = s * amplitude * envelope * crest_height;
+	float local_a = amplitude * envelope * crest_height;
+	float local_k = k / stretch;
+	// sin peaks at pi/2, where cos(2*phase) is -1. The minus sign raises that crest and lifts the trough.
+	float raw_harmonic = 0.5 * max(stokes_scale, 0.0) * local_k * local_a * local_a;
+	float harmonic_cap = abs(local_a) * STOKES_HEIGHT_CAP;
+	float harmonic = min(raw_harmonic, harmonic_cap);
+	float c2 = cos(2.0 * phase);
+	float s2 = sin(2.0 * phase);
+	out_height = local_a * s - harmonic * c2;
 
 	float dphase_scale = (k / stretch) * (1.0 + phase_wobble * spacing_frequency * cos(wobble_phase));
 	float dwalked = 6.0 * walked_fract * (1.0 - walked_fract) * (k / stretch) / TAU;
@@ -191,8 +210,32 @@ vec3 wave_sample(
 	vec2 dcrest = side * crest_scale + direction * dshift * crest_scale;
 	vec2 denvelope = height_var * cos(crest_phase) * dcrest;
 	denvelope += height_var * 0.5 * cos(broad_phase) * broad_dir * (TAU / max(broad_variation_distance, 0.01));
-	vec2 slope = amplitude * (c * dphase * envelope * crest_height + s * denvelope * crest_height);
-	return vec3(displaced, slope.x, slope.y);
+	vec2 d_amplitude = amplitude * denvelope * crest_height;
+	vec2 d_harmonic = raw_harmonic <= harmonic_cap
+		? max(stokes_scale, 0.0) * local_k * local_a * d_amplitude
+		: STOKES_HEIGHT_CAP * sign(local_a) * d_amplitude;
+	out_slope = d_amplitude * s + local_a * c * dphase - (d_harmonic * c2 - harmonic * s2 * 2.0 * dphase);
+
+	float loop = local_k * abs(local_a);
+	float q = max(gerstner_steepness, 0.0);
+	if (loop > 0.0001)
+		q = min(q, GERSTNER_LOOP_LIMIT / loop);
+	out_horizontal = direction * (q * local_a * c);
+	vec2 dg = q * (d_amplitude * c - local_a * s * dphase);
+	out_jacobian = vec4(direction.x * dg.x, direction.x * dg.y, direction.y * dg.x, direction.y * dg.y);
+}
+
+// Graph normal of a surface that also slides in xz. Jacobian columns are d(offset)/dx and d(offset)/dz.
+vec3 displaced_normal(vec2 gradient, vec4 jacobian) {
+	float jxx = jacobian.x;
+	float jxz = jacobian.y;
+	float jzx = jacobian.z;
+	float jzz = jacobian.w;
+	return vec3(
+		gradient.y * jzx - gradient.x * (1.0 + jzz),
+		(1.0 + jxx) * (1.0 + jzz) - jzx * jxz,
+		gradient.x * jxz - (1.0 + jxx) * gradient.y
+	);
 }
 
 // One crest moving through a gaussian packet. Height is already faded by the remaining lifetime.
@@ -230,13 +273,31 @@ void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 
     // Swell varies more than the chop. Same values as WaterSurface.SampleWave.
-    vec3 swell = wave_sample(world_pos.xz, wave_dir_x.x, wave_dir_z.x, wave_length.x, wave_speed.x, wave_amplitude.x, swell_height_var, swell_spacing_var);
-    vec3 chop_a = wave_sample(world_pos.xz, wave_dir_x.y, wave_dir_z.y, wave_length.y, wave_speed.y, wave_amplitude.y, chop_height_var, chop_spacing_var);
-    vec3 chop_b = wave_sample(world_pos.xz, wave_dir_x.z, wave_dir_z.z, wave_length.z, wave_speed.z, wave_amplitude.z, chop_height_var, chop_spacing_var);
-    vec3 chop_c = wave_sample(world_pos.xz, wave_dir_x.w, wave_dir_z.w, wave_length.w, wave_speed.w, wave_amplitude.w, chop_height_var, chop_spacing_var);
+    float swell_h;
+    float chop_a_h;
+    float chop_b_h;
+    float chop_c_h;
+    vec2 swell_g;
+    vec2 chop_a_g;
+    vec2 chop_b_g;
+    vec2 chop_c_g;
+    vec2 swell_xz;
+    vec2 chop_a_xz;
+    vec2 chop_b_xz;
+    vec2 chop_c_xz;
+    vec4 swell_j;
+    vec4 chop_a_j;
+    vec4 chop_b_j;
+    vec4 chop_c_j;
+    wave_sample(world_pos.xz, wave_dir_x.x, wave_dir_z.x, wave_length.x, wave_speed.x, wave_amplitude.x, swell_height_var, swell_spacing_var, swell_h, swell_g, swell_xz, swell_j);
+    wave_sample(world_pos.xz, wave_dir_x.y, wave_dir_z.y, wave_length.y, wave_speed.y, wave_amplitude.y, chop_height_var, chop_spacing_var, chop_a_h, chop_a_g, chop_a_xz, chop_a_j);
+    wave_sample(world_pos.xz, wave_dir_x.z, wave_dir_z.z, wave_length.z, wave_speed.z, wave_amplitude.z, chop_height_var, chop_spacing_var, chop_b_h, chop_b_g, chop_b_xz, chop_b_j);
+    wave_sample(world_pos.xz, wave_dir_x.w, wave_dir_z.w, wave_length.w, wave_speed.w, wave_amplitude.w, chop_height_var, chop_spacing_var, chop_c_h, chop_c_g, chop_c_xz, chop_c_j);
 
-    height = swell.x + chop_a.x + chop_b.x + chop_c.x;
-    vec2 gradient = swell.yz + chop_a.yz + chop_b.yz + chop_c.yz;
+    height = swell_h + chop_a_h + chop_b_h + chop_c_h;
+    vec2 gradient = swell_g + chop_a_g + chop_b_g + chop_c_g;
+    vec2 horizontal = swell_xz + chop_a_xz + chop_b_xz + chop_c_xz;
+    vec4 jacobian = swell_j + chop_a_j + chop_b_j + chop_c_j;
 
     for (int i = 0; i < 8; i++) {
         if (i >= ripple_count)
@@ -246,21 +307,15 @@ void vertex() {
         gradient += ripple.yz;
     }
 
-    VERTEX.y += height;
+    vec3 displaced_world = world_pos;
+    displaced_world.x += horizontal.x;
+    displaced_world.y += height;
+    displaced_world.z += horizontal.y;
+    VERTEX = (inverse(MODEL_MATRIX) * vec4(displaced_world, 1.0)).xyz;
 
-    // Reconstruct the surface normal and tangent frame.
-    NORMAL = normalize(vec3(
-        -gradient.x,
-        1.0,
-        -gradient.y
-    ));
-
-    TANGENT = normalize(vec3(
-        1.0,
-        gradient.x,
-        0.0
-    ));
-
+    vec3 world_normal = normalize(displaced_normal(gradient, jacobian));
+    NORMAL = normalize(transpose(mat3(MODEL_MATRIX)) * world_normal);
+    TANGENT = normalize(inverse(mat3(MODEL_MATRIX)) * vec3(1.0 + jacobian.x, gradient.x, jacobian.z));
     BINORMAL = normalize(cross(NORMAL, TANGENT));
 }
 
