@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3 uid="uid://vqsyo0t7tevb"]
+
+[ext_resource type="Script" uid="uid://cmarmoyfixg3k" path="res://Script/Enemy/BaseEnemy/EnemyData.cs" id="1_f6f1y"]
+
+[resource]
+script = ExtResource("1_f6f1y")
+MaxHealth = 10.0
+metadata/_custom_type_script = "uid://cmarmoyfixg3k"

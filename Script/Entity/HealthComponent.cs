@@ -10,7 +10,7 @@ namespace Game.Components
         [Signal] public delegate void HealedEventHandler(float amount);
         [Signal] public delegate void DiedEventHandler();
 
-        [Export] public float MaxHealth { get; private set; } = 100f;
+        public float MaxHealth { get; private set; } = 100f;
         [Export] public bool DestroyOwnerOnDeath { get; private set; } = false;
 
         public float CurrentHealth { get; private set; }

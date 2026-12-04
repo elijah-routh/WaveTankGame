@@ -1,0 +1,58 @@
+[gd_scene format=3 uid="uid://dk23t24wrllca"]
+
+[ext_resource type="Script" uid="uid://bhf5hlnm2w4s" path="res://Script/Enemy/BaseEnemy/EnemyBase.cs" id="1_ehycs"]
+[ext_resource type="PackedScene" uid="uid://detcivf41tmvm" path="res://Assets/Animated Fish Bundle-glb/Puffer.glb" id="1_tehhu"]
+[ext_resource type="Resource" uid="uid://vqsyo0t7tevb" path="res://Script/Enemy/Data/Puffer.tres" id="2_3hu55"]
+[ext_resource type="Script" uid="uid://1gb4qxedd34m" path="res://Script/Enemy/Pufferfish/Animations/PufferAnimationController.cs" id="2_14ukb"]
+[ext_resource type="Script" uid="uid://cgiws4dpe64rt" path="res://Script/Entity/HealthComponent.cs" id="3_ehycs"]
+[ext_resource type="Script" uid="uid://dblhsflas6dvv" path="res://Script/Entity/MoveComponent.cs" id="4_3hu55"]
+[ext_resource type="Script" uid="uid://dt5uvoi38oyf6" path="res://Script/Enemy/Pufferfish/PufferfishController.cs" id="5_p7lu2"]
+[ext_resource type="PackedScene" uid="uid://dj3utbkcft8us" path="res://Scene/Menu/EnemyHealthBar.tscn" id="8_p7lu2"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_di8lm"]
+radius = 1.348146
+
+[sub_resource type="ViewportTexture" id="ViewportTexture_vk23r"]
+viewport_path = NodePath("SubViewport")
+
+[node name="Puffer" type="CharacterBody3D" unique_id=1942024525]
+collision_layer = 8
+collision_mask = 3
+script = ExtResource("1_ehycs")
+Data = ExtResource("2_3hu55")
+
+[node name="PufferModel" parent="." unique_id=450927772 instance=ExtResource("1_tehhu")]
+
+[node name="Skeleton3D" parent="PufferModel/RootNode/Fish_Armature" parent_id_path=PackedInt32Array(450927772, 1436827511) index="0" unique_id=219202543]
+bones/0/rotation = Quaternion(-2.2737368e-13, -2.2737368e-13, 0, 1)
+bones/1/rotation = Quaternion(0, 0, 0, 1)
+bones/2/rotation = Quaternion(-3.1219424e-06, -3.121942e-06, -0.01997137, 0.9998006)
+bones/3/rotation = Quaternion(-0.007985861, 0.00028666374, -0.029463822, 0.9995339)
+bones/4/rotation = Quaternion(0.007986783, -0.00020287442, 0.02539409, 0.9996456)
+bones/5/rotation = Quaternion(1.4730609e-08, 1.4412261e-08, 0.1396155, 0.9902058)
+
+[node name="Main6" parent="PufferModel/RootNode/Fish_Armature/Skeleton3D" index="0" unique_id=90919257]
+transform = Transform3D(0.97319525, -0.22998008, 9.620653e-05, 0.22998002, 0.97319514, -8.3321436e-07, -9.3436705e-05, 2.2933827e-05, 0.9999998, 0.0011406546, 0.022212744, -0.00010651072)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1991469773]
+shape = SubResource("SphereShape3D_di8lm")
+
+[node name="PufferAnimationController" type="Node" parent="." unique_id=1161907156]
+script = ExtResource("2_14ukb")
+
+[node name="HealthComponent" type="Node" parent="." unique_id=729878350]
+script = ExtResource("3_ehycs")
+
+[node name="MoveComponent" type="Node" parent="." unique_id=2010881631]
+script = ExtResource("4_3hu55")
+
+[node name="EnemyController" type="Node" parent="." unique_id=647259146 node_paths=PackedStringArray("AnimationController", "EnemyHealthBar")]
+script = ExtResource("5_p7lu2")
+AnimationController = NodePath("../PufferAnimationController")
+EnemyHealthBar = NodePath("../EnemyHealthBar")
+
+[node name="EnemyHealthBar" parent="." unique_id=868444524 instance=ExtResource("8_p7lu2")]
+offset = Vector2(0, 200)
+texture = SubResource("ViewportTexture_vk23r")
+
+[editable path="PufferModel"]

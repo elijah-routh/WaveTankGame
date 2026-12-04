@@ -6,13 +6,13 @@
 [ext_resource type="Material" uid="uid://6fmt8qdcpr1e" path="res://Trenchbroom/textures/SBS - Tiny Texture Pack - 256x256/256x256/Wood/Wood_14-256x256.tres" id="4_1tvym"]
 [ext_resource type="Material" uid="uid://b47qbtk7umwkx" path="res://Trenchbroom/textures/kenney_prototypeTextures/PNG/Dark/texture_12.tres" id="5_cdfot"]
 [ext_resource type="Material" uid="uid://najoftkjhdbv" path="res://Trenchbroom/textures/kenney_prototypeTextures/PNG/Green/texture_11.tres" id="7_dx6l2"]
+[ext_resource type="PackedScene" uid="uid://dk23t24wrllca" path="res://Scene/Enemy/Puffer.tscn" id="13_804ak"]
 [ext_resource type="PackedScene" uid="uid://ci8mnf4pwucjj" path="res://jetski/Shark.tscn" id="13_cdfot"]
 [ext_resource type="PackedScene" uid="uid://cbmclx4ox4t0i" path="res://Scene/Water/WaveGenerator.tscn" id="13_dx6l2"]
 [ext_resource type="Material" uid="uid://dp3mpvw3juhmi" path="res://Trenchbroom/textures/kenney_prototypeTextures/PNG/Purple/texture_08.tres" id="15_bjcau"]
 [ext_resource type="PackedScene" uid="uid://bbdhynmtewp4j" path="res://Scene/Menu/menu_pause.tscn" id="22_r4a21"]
 [ext_resource type="Sky" uid="uid://rwxaax84eqt8" path="res://Art/Shaders/MainSky.tres" id="25_jb01w"]
 [ext_resource type="PackedScene" uid="uid://dnjsnuj1qgiqa" path="res://Scene/Water/WaterPlane.tscn" id="26_n6eb2"]
-[ext_resource type="PackedScene" uid="uid://c25yif01etf4i" path="res://jetski/Jetski.tscn" id="26_w6pxr"]
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_804ak"]
 _surfaces = [{
@@ -184,11 +184,6 @@ FreezeWaves = false
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="WorldEnvironment" unique_id=450139916]
 transform = Transform3D(1, 0, 0, 0, -0.62923896, 0.7772119, 0, -0.7772119, -0.62923896, 0, 34.056458, 0)
 
-[node name="Jetski" parent="." unique_id=1576099577 node_paths=PackedStringArray("Water") instance=ExtResource("26_w6pxr")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 140.12302, 5.7720985, 49.217056)
-visible = false
-Water = NodePath("../WorldEnvironment/WaterPlane")
-
 [node name="Shark" parent="." unique_id=1566711433 node_paths=PackedStringArray("Water") instance=ExtResource("13_cdfot")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41.91333, 8.266422, 0)
 BoostMultiplier = 2.0
@@ -207,4 +202,8 @@ RippleLength = 30.0
 RippleWidth = 11.0
 Repeat = true
 
-[editable path="Jetski"]
+[node name="Puffer" parent="." unique_id=1942024525 instance=ExtResource("13_804ak")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4588165, -69.23631)
+
+[node name="Puffer2" parent="." unique_id=1030845715 instance=ExtResource("13_804ak")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.997728, 2.4588165, 3.2777596)
