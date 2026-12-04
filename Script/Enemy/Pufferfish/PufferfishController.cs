@@ -5,7 +5,7 @@ namespace Game.Enemy
     public partial class PufferfishController : EnemyControllerBase
     {
         [ExportGroup("References")]
-        [Export] public PufferfishAnimationController AnimationController { get; set; }
+        [Export] public PufferAnimationController AnimationController { get; set; }
 
         public override void PlayIdleAnimation()
         {

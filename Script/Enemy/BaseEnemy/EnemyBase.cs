@@ -11,6 +11,8 @@ namespace Game.Enemy
         public HealthComponent Health { get; private set; }
         public MoveComponent Movement { get; private set; }
         public EnemyControllerBase Controller { get; private set; }
+        // Optional: land enemies simply return null.
+        public WaterPhysicsComponent WaterPhysics => Movement?.WaterPhysics;
 
         public override void _Ready()
         {
@@ -19,16 +21,8 @@ namespace Game.Enemy
             Controller = GetNode<EnemyControllerBase>("EnemyController");
 
             Health.Initialize(Data.MaxHealth);
-
-            Movement.Initialize(
-                Data.MoveSpeed,
-                Data.Acceleration,
-                Data.Friction,
-                Data.Gravity
-            );
-
+            Movement.Initialize(Data.MoveSpeed, Data.Acceleration, Data.Friction, Data.Gravity);
             Controller.Initialize(this);
-
             Configure();
         }
 

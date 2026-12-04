@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://u1jc515lmrmy"]
 
-[ext_resource type="PackedScene" uid="uid://d1pytpdu5r2ja" path="res://Object/harpoon.tscn" id="1_crvek"]
+[ext_resource type="PackedScene" uid="uid://d1pytpdu5r2ja" path="res://Scene/Object/harpoon.tscn" id="1_crvek"]
 [ext_resource type="Script" uid="uid://bhmplsdod70vm" path="res://Script/Weapon/WeaponData.cs" id="1_we52a"]
 
 [resource]
@@ -8,7 +8,7 @@ script = ExtResource("1_we52a")
 ProjectileScene = ExtResource("1_crvek")
 Damage = 5.0
 FireRate = 1.0
-BulletSpeed = 30.0
+BulletSpeed = 60.0
 ProjectileLifetime = 7.0
 MaxAmmo = 3
 metadata/_custom_type_script = "uid://bhmplsdod70vm"
