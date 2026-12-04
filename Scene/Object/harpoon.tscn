@@ -1,0 +1,30 @@
+[gd_scene format=3 uid="uid://d1pytpdu5r2ja"]
+
+[ext_resource type="Script" uid="uid://dclwwuocyoc83" path="res://Script/Weapon/Projectile/Bullet.cs" id="1_rfuyg"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_80n1l"]
+height = 7.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_di8lm"]
+top_radius = 0.0
+bottom_radius = 1.0
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ufrha"]
+size = Vector3(0.88206786, 13.804975, 1.0102417)
+
+[node name="Harpoon" type="Area3D" unique_id=1308113529]
+collision_layer = 128
+collision_mask = 14
+script = ExtResource("1_rfuyg")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=759504275]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 1.4951172, 0)
+mesh = SubResource("CylinderMesh_80n1l")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="MeshInstance3D" unique_id=890631167]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.637764, 0)
+mesh = SubResource("CylinderMesh_di8lm")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1060318698]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.006207317, 3.6905255, 0.02004999)
+shape = SubResource("BoxShape3D_ufrha")

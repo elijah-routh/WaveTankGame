@@ -9,16 +9,21 @@ public partial class SharkController : JetskiController
     [Export] public float TurnRate = 4.5f;
     [Export] public float BackwardDrag = 18f;
     [Export] public float DiveDepth = 2.4f;
+    [Export] public float DiveMin = 2.4f;
     [Export] public float DivePitchDegrees = -28f;
+    [Export] public float DiveSway = 0.25f;
+    [Export] public float DiveSwayPeriod = 3f;
     [Export] public float BoostMultiplier = 1.5f;
     [Export] public float BoostAcceleration = 42f;
     [Export] public float BoostDuration = 1.2f;
     [Export] public float BoostCooldown = 4f;
+    [Export] public float AirBoostUp = 8f;
 
     private SharkCamera _camera;
     private BoostBar _boostBar;
     private float _boostTime;
     private float _cooldown;
+    private bool _boostStarted;
 
     public override void _Ready()
     {
@@ -44,7 +49,11 @@ public partial class SharkController : JetskiController
         TickBoost(dt);
 
         if (IsAirborne)
+        {
+            if (_boostStarted)
+                AirDash(wish);
             return;
+        }
 
         Vector3 forward = new Vector3(-Mathf.Sin(Heading), 0f, -Mathf.Cos(Heading));
         Vector3 right = forward.Cross(Vector3.Up);
@@ -89,8 +98,12 @@ public partial class SharkController : JetskiController
         if (boostJustEnded)
             _cooldown = BoostCooldown;
 
+        _boostStarted = false;
         if (Input.IsActionJustPressed("boost") && _boostTime <= 0f && _cooldown <= 0f)
+        {
             _boostTime = BoostDuration;
+            _boostStarted = true;
+        }
 
         float charge = _boostTime > 0f
             ? 0f
@@ -101,8 +114,59 @@ public partial class SharkController : JetskiController
         _boostBar?.SetCharge(charge);
     }
 
-    protected override float AdditionalPitchDegrees =>
-        Input.IsActionPressed("dive") ? DivePitchDegrees : 0f;
+    private void AirDash(Vector3 wish)
+    {
+        Vector3 dash;
+        if (wish.LengthSquared() > 0.0001f)
+        {
+            dash = wish.Normalized();
+            Heading = Mathf.Atan2(-dash.X, -dash.Z);
+        }
+        else
+        {
+            dash = new Vector3(-Mathf.Sin(Heading), 0f, -Mathf.Cos(Heading));
+        }
+
+        float dashSpeed = MaxSpeed * BoostMultiplier;
+        Velocity = new Vector3(
+            dash.X * dashSpeed,
+            Mathf.Max(Velocity.Y + AirBoostUp, AirBoostUp),
+            dash.Z * dashSpeed
+        );
+    }
+
+    protected override bool FollowSurfacePitch =>
+        !Input.IsActionPressed("dive") || Water == null;
+
+    protected override float AdditionalPitchDegrees
+    {
+        get
+        {
+            if (!Input.IsActionPressed("dive") || Water == null)
+                return 0f;
+
+            float displacement = DiveTargetHeight() - GlobalPosition.Y;
+            float command = displacement * SuspensionStrength - Velocity.Y * SuspensionDamping;
+            float amount = Mathf.Clamp(command / Mathf.Max(MaxWaterAcceleration, 0.01f), -1f, 1f);
+            if (Mathf.Abs(amount) < 0.08f)
+                amount = 0f;
+
+            return amount * Mathf.Abs(DivePitchDegrees);
+        }
+    }
+
+    private float DiveTargetHeight()
+    {
+        float baseHeight = Water.GlobalPosition.Y - DiveDepth;
+        float waterHeight = SampleHullHeight();
+        float target = waterHeight - baseHeight < DiveMin
+            ? waterHeight - DiveMin
+            : baseHeight;
+
+        float period = Mathf.Max(DiveSwayPeriod, 0.01f);
+        float sway = Mathf.Sin(Time.GetTicksMsec() / 1000f * Mathf.Tau / period) * DiveSway;
+        return target + sway;
+    }
 
     protected override void UpdateWaterPhysics(float dt)
     {
@@ -116,8 +180,7 @@ public partial class SharkController : JetskiController
         float gravity = GetGravity().Y * GravityScale;
         velocity.Y += gravity * dt;
 
-        float targetHeight = SampleHullHeight() - DiveDepth;
-        float displacement = targetHeight - GlobalPosition.Y;
+        float displacement = DiveTargetHeight() - GlobalPosition.Y;
 
         IsAirborne = false;
 

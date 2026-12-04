@@ -306,6 +306,8 @@ public partial class JetskiController : CharacterBody3D
 
     protected virtual float AdditionalPitchDegrees => 0f;
 
+    protected virtual bool FollowSurfacePitch => true;
+
     protected float SampleHullHeight()
     {
         Vector3 position = GlobalPosition;
@@ -367,24 +369,27 @@ public partial class JetskiController : CharacterBody3D
                 position + right * BeamOffset
             );
 
-            // Follow the longitudinal wave slope.
-            targetPitch = Mathf.Atan2(
-                bow - stern,
-                BowOffset + SternOffset
-            );
-
             // Follow the lateral wave slope.
             targetRoll = Mathf.Atan2(
                 starboard - port,
                 BeamOffset * 2f
             );
 
-            targetPitch += Mathf.DegToRad(AdditionalPitchDegrees);
+            if (FollowSurfacePitch)
+            {
+                // Follow the longitudinal wave slope.
+                targetPitch = Mathf.Atan2(
+                    bow - stern,
+                    BowOffset + SternOffset
+                );
 
-            // Raise the nose when planing.
-            targetPitch += Mathf.DegToRad(
-                PlaningPitchDegrees
-            ) * speedBlend;
+                // Raise the nose when planing.
+                targetPitch += Mathf.DegToRad(
+                    PlaningPitchDegrees
+                ) * speedBlend;
+            }
+
+            targetPitch += Mathf.DegToRad(AdditionalPitchDegrees);
 
             // Lean into corners.
             targetRoll -= steer *
