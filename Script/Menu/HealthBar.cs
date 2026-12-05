@@ -1,5 +1,5 @@
 using Godot;
-
+ 
 public partial class HealthBar : ProgressBar
 {
     private Timer _timer;

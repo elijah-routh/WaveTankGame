@@ -7,38 +7,25 @@ namespace Game.Enemy
         [Export] public AnimationPlayer AnimationPlayer;
 
         [ExportGroup("Animation Names")]
-        [Export] public string DeathAnimation = "CharacterArmature|Death";
-        [Export] public string DanceAnimation = "CharacterArmature|Dance";
-        [Export] public string IdleAnimation = "CharacterArmature|Idle";
-        [Export] public string JumpAnimation = "CharacterArmature|Jump";
-        [Export] public string NoAnimation = "CharacterArmature|No";
-        [Export] public string WalkAnimation = "CharacterArmature|Walk";
-        [Export] public string YesAnimation = "CharacterArmature|Yes";
+        [Export] public string DeathAnimation = "Fish_Armature|Death";
+        [Export] public string AttackAnimation = "Fish_Armature|Attack";
+        [Export] public string FlopAnimation = "Fish_Armature|Out_Of_Water";
+        [Export] public string SwimFastAnimation = "Fish_Armature|Swimming_Fast";
+        [Export] public string SwimShakeAnimation = "Fish_Armature|Swimming_Impulse";
+        [Export] public string SwimAnimation = "Fish_Armature|Swimming_Normal";
 
         private string _currentAnimation = "";
 
         public override void _Ready()
         {
-            // #region agent log
-            try
-            {
-                string line = "{\"sessionId\":\"ed3af8\",\"runId\":\"post-fix\",\"hypothesisId\":\"A\",\"location\":\"PufferAnimationController.cs:_Ready\",\"message\":\"class instantiated\",\"data\":{\"className\":\"PufferAnimationController\",\"script\":\"PufferAnimationController.cs\"},\"timestamp\":" + System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "}\n";
-                System.IO.File.AppendAllText(ProjectSettings.GlobalizePath("res://debug-ed3af8.log"), line);
-            }
-            catch
-            {
-            }
-            // #endregion
         }
 
-        public void PlayIdle()
+        public void PlaySwim()
         {
-            PlayAnimation(IdleAnimation, true);
+            PlayAnimation(SwimAnimation, true);
         }
-        public void PlayWalk() => PlayAnimation(WalkAnimation, true);
-        public void PlayJump() => PlayAnimation(JumpAnimation, false);
-        public void PlayDance() => PlayAnimation(DanceAnimation, true);
-        public void PlayHit() => PlayAnimation(YesAnimation, false);
+        public void PlayAttack() => PlayAnimation(AttackAnimation, true);
+        public void PlaySwimFast() => PlayAnimation(SwimFastAnimation, false);
         public void PlayDeath() => PlayAnimation(DeathAnimation, false);
 
         private void PlayAnimation(string animationName, bool loop)

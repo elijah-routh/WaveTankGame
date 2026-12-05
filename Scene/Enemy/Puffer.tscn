@@ -9,11 +9,12 @@
 [ext_resource type="Script" uid="uid://dt5uvoi38oyf6" path="res://Script/Enemy/Pufferfish/PufferfishController.cs" id="5_p7lu2"]
 [ext_resource type="PackedScene" uid="uid://dj3utbkcft8us" path="res://Scene/Menu/EnemyHealthBar.tscn" id="8_p7lu2"]
 [ext_resource type="Script" uid="uid://b8gkilfanu7eh" path="res://Script/Entity/WaterPhysicsComponent.cs" id="9_vk23r"]
+[ext_resource type="Script" uid="uid://b6vxc0w0xn2t" path="res://Script/Entity/FlightComponent.cs" id="10_ee620"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_di8lm"]
 radius = 1.348146
 
-[sub_resource type="ViewportTexture" id="ViewportTexture_vk23r"]
+[sub_resource type="ViewportTexture" id="ViewportTexture_ee620"]
 viewport_path = NodePath("SubViewport")
 
 [node name="Puffer" type="CharacterBody3D" unique_id=1942024525]
@@ -51,14 +52,23 @@ script = ExtResource("4_3hu55")
 [node name="EnemyController" type="Node" parent="." unique_id=647259146 node_paths=PackedStringArray("AnimationController", "EnemyHealthBar")]
 script = ExtResource("5_p7lu2")
 AnimationController = NodePath("../PufferAnimationController")
+LeapVerticalSpeed = 40.0
 EnemyHealthBar = NodePath("../EnemyHealthBar")
 
 [node name="EnemyHealthBar" parent="." unique_id=868444524 instance=ExtResource("8_p7lu2")]
 offset = Vector2(0, 200)
-texture = SubResource("ViewportTexture_vk23r")
+texture = SubResource("ViewportTexture_ee620")
 
 [node name="WaterPhysicsComponent" type="Node" parent="." unique_id=137803033]
 script = ExtResource("9_vk23r")
 UseHullProbes = true
+DepthMode = 1
+TargetDepth = 10.0
+
+[node name="FlightComponent" type="Node" parent="." unique_id=1658047875]
+script = ExtResource("10_ee620")
+HoverWorldHeight = 25.0
+UseSurfaceClearance = true
+HoverMinimumClearance = 10.0
 
 [editable path="PufferModel"]

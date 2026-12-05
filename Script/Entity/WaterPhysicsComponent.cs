@@ -2,10 +2,9 @@ using Godot;
 
 namespace Game.Components
 {
-    public enum WaterMode { Floating, Submerged, Sinking, FreeSwimming, Disabled }
     public enum DepthReference { MeanWaterLevel, LocalSurface, AbsoluteWorldHeight }
 
-    /// <summary>
+    /// <summary> 
     /// Arcade water response for a CharacterBody3D. Does not implement AI or propulsion.
     /// Put directly under the body. MoveComponent drives it when present; otherwise
     /// it can drive a passive floating object itself.
@@ -14,7 +13,8 @@ namespace Game.Components
     {
         [ExportGroup("Water")]
         [Export] public global::WaterSurface Water { get; set; }
-        [Export] public WaterMode Mode { get; set; } = WaterMode.Floating;
+        // Used only when there is no sibling MoveComponent.
+        [Export] public MoveMode StandaloneMode { get; set; } = MoveMode.Floating;
         [Export] public bool StandaloneWhenNoMoveComponent { get; set; } = true;
         [Export] public float StandaloneGravity { get; set; } = 18f;
 
@@ -55,7 +55,6 @@ namespace Game.Components
         [Export] public float AlignSharpness { get; set; } = 8f;
         [Export] public float AirAlignSharpness { get; set; } = 1.5f;
 
-        public bool IsActive => Mode != WaterMode.Disabled;
         public bool HasWater { get; private set; }
         public bool IsAirborne { get; private set; } = true;
         public float SurfaceHeight { get; private set; } = float.NaN;
@@ -75,7 +74,7 @@ namespace Game.Components
         private bool _hasVisualRest;
         private float _visualPitch;
         private float _visualRoll;
-        private WaterMode _lastMode = WaterMode.Disabled;
+        private MoveMode _lastMode = MoveMode.Disabled;
 
         public override void _Ready()
         {
@@ -105,13 +104,15 @@ namespace Game.Components
         public override void _PhysicsProcess(double delta)
         {
             if (_body == null || _hasMoveComponent) return;
-            if (!StandaloneWhenNoMoveComponent || !IsActive)
+            if (!StandaloneWhenNoMoveComponent || !SupportsMode(StandaloneMode))
             {
                 if (_standaloneActive)
                 {
                     _body.MotionMode = _originalMotionMode;
                     _standaloneActive = false;
                 }
+                MarkInactive();
+                UpdateVisualAlignment(MoveMode.Disabled, (float)delta);
                 return;
             }
 
@@ -120,44 +121,65 @@ namespace Game.Components
             _standaloneActive = true;
             _body.MotionMode = CharacterBody3D.MotionModeEnum.Floating;
             Vector3 velocity = _body.Velocity;
-            velocity.Y = StepVertical(velocity.Y, StandaloneGravity, dt);
+            RefreshSurface();
+            velocity.Y = StepVertical(StandaloneMode, velocity.Y, StandaloneGravity, dt);
             _body.Velocity = velocity;
             _body.MoveAndSlide();
-            UpdateVisualAlignment(dt);
+            UpdateVisualAlignment(StandaloneMode, dt);
         }
 
-        /// <summary>
-        /// Returns the new vertical velocity. Gravity is a positive acceleration.
-        /// Call once per physics tick, before MoveAndSlide. Does not move the body.
-        /// </summary>
-        public float StepVertical(float verticalVelocity, float gravity, float dt)
+        public bool SupportsMode(MoveMode mode) => mode is MoveMode.Floating
+            or MoveMode.Submerged or MoveMode.Sinking or MoveMode.FreeSwimming;
+
+        // Sample once per movement tick, even during flight/ballistic modes when
+        // the owning enemy needs wave clearance or water-entry detection.
+        public void RefreshSurface()
         {
-            if (_body == null || dt <= 0f || !IsActive) return verticalVelocity;
-            gravity = Mathf.Max(0f, gravity);
-            bool wasAirborne = IsAirborne;
-            WaterMode previousMode = _lastMode;
-            _lastMode = Mode;
-            TargetHeight = float.NaN;
             ResolveWater();
-            HasWater = Water != null && IsInstanceValid(Water);
+            HasWater = _body != null && Water != null && IsInstanceValid(Water);
             if (!HasWater)
             {
                 SurfaceHeight = float.NaN;
                 SurfacePitch = SurfaceRoll = 0f;
+                return;
+            }
+            SampleSurface();
+        }
+
+        // Call when another mode handler owns movement. Do not retain landing
+        // state from a previous floating episode.
+        public void MarkInactive()
+        {
+            _lastMode = MoveMode.Disabled;
+            TargetHeight = float.NaN;
+            IsAirborne = !HasWater || _body == null ||
+                _body.GlobalPosition.Y > SurfaceHeight + Mathf.Max(0f, WaterContactRange);
+        }
+
+        /// <summary>
+        /// Returns vertical velocity, without moving the body. RefreshSurface must
+        /// be called first. Gravity is a positive acceleration.
+        /// </summary>
+        public float StepVertical(MoveMode mode, float verticalVelocity, float gravity, float dt)
+        {
+            if (_body == null || dt <= 0f || !SupportsMode(mode)) return verticalVelocity;
+            gravity = Mathf.Max(0f, gravity);
+            bool wasAirborne = IsAirborne;
+            MoveMode previousMode = _lastMode;
+            _lastMode = mode;
+            TargetHeight = float.NaN;
+            if (!HasWater)
+            {
                 IsAirborne = true;
                 return verticalVelocity - gravity * dt;
             }
-
-            SampleSurface();
             float y = _body.GlobalPosition.Y;
             float contact = Mathf.Max(0f, WaterContactRange);
-            // Floating reproduces the jetski's one-sided spring; other modes
-            // use actual sampled surface height for air/water entry.
             IsAirborne = y > SurfaceHeight + contact;
 
-            switch (Mode)
+            switch (mode)
             {
-                case WaterMode.Floating:
+                case MoveMode.Floating:
                 {
                     TargetHeight = SurfaceHeight + RideHeight + RideHeightOffset;
                     float error = TargetHeight - y;
@@ -165,13 +187,13 @@ namespace Game.Components
                     float v = verticalVelocity - gravity * dt;
                     if (IsAirborne) return v;
 
-                    if (wasAirborne && previousMode == WaterMode.Floating && v < 0f)
+                    if (wasAirborne && previousMode == MoveMode.Floating && v < 0f)
                         v *= Mathf.Clamp(LandingDamping, 0f, 1f);
 
                     float acceleration = error * SuspensionStrength - v * SuspensionDamping + gravity;
                     return v + Mathf.Clamp(acceleration, 0f, Mathf.Max(0f, MaxWaterAcceleration)) * dt;
                 }
-                case WaterMode.Submerged:
+                case MoveMode.Submerged:
                 {
                     float referenceTarget = DepthMode switch
                     {
@@ -187,13 +209,13 @@ namespace Game.Components
                     float acceleration = (TargetHeight - y) * DepthStrength - verticalVelocity * DepthDamping;
                     return verticalVelocity + Mathf.Clamp(acceleration, -limit, limit) * dt;
                 }
-                case WaterMode.FreeSwimming:
+                case MoveMode.FreeSwimming:
                 {
                     if (IsAirborne) return verticalVelocity - gravity * dt;
                     float target = Mathf.Clamp(VerticalInput, -1f, 1f) * Mathf.Max(0f, SwimVerticalSpeed);
                     return Mathf.MoveToward(verticalVelocity, target, Mathf.Max(0f, SwimVerticalAcceleration) * dt);
                 }
-                case WaterMode.Sinking:
+                case MoveMode.Sinking:
                 {
                     if (IsAirborne) return verticalVelocity - gravity * dt;
                     float g = gravity * Mathf.Max(0f, SinkingGravityScale);
@@ -208,10 +230,10 @@ namespace Game.Components
             }
         }
 
-        public void UpdateVisualAlignment(float dt)
+        public void UpdateVisualAlignment(MoveMode mode, float dt)
         {
             if (!_hasVisualRest || VisualPivot == null || !IsInstanceValid(VisualPivot)) return;
-            bool align = IsActive && HasWater && !IsAirborne && Mode == WaterMode.Floating && UseHullProbes;
+            bool align = HasWater && !IsAirborne && mode == MoveMode.Floating && UseHullProbes;
             float sharpness = align ? AlignSharpness : AirAlignSharpness;
             float blend = 1f - Mathf.Exp(-Mathf.Max(0f, sharpness) * Mathf.Max(0f, dt));
             _visualPitch = Mathf.LerpAngle(_visualPitch, align ? SurfacePitch : 0f, blend);

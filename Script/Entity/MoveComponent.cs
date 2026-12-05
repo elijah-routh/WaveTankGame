@@ -5,22 +5,36 @@ namespace Game.Components
 {
     public partial class MoveComponent : Node, IMovable, IKnockable
     {
+        // For composed objects, this is the only initial mode setting that matters.
+        [Export] public MoveMode InitialMode { get; set; } = MoveMode.Grounded;
+
+        public WaterPhysicsComponent WaterPhysics { get; private set; }
+        public FlightComponent Flight { get; private set; }
+        public MoveMode Mode
+        {
+            get => _mode;
+            set => TrySetMode(value); 
+        }
+
+        private MoveMode _mode = MoveMode.Grounded;
         private float _moveSpeed;
         private float _acceleration;
         private float _friction;
         private float _gravity;
-
         private CharacterBody3D _body;
         private Vector3 _horizontalVelocity;
         private Vector3 _knockbackVelocity;
         private float _verticalVelocity;
-
-        public WaterPhysicsComponent WaterPhysics { get; private set; }
-        private bool _wasUsingWater;
+        private bool _wasUsingSpecial;
         private CharacterBody3D.MotionModeEnum _originalMotionMode;
-        private float _pendingWaterImpulseY;
+        private float _pendingVerticalImpulse;
         private float _unappliedLandImpulseY;
-        private bool UsesWater => WaterPhysics != null && IsInstanceValid(WaterPhysics) && WaterPhysics.IsActive;
+
+        private bool HasWaterHandler => WaterPhysics != null && IsInstanceValid(WaterPhysics);
+        private bool HasFlightHandler => Flight != null && IsInstanceValid(Flight);
+        private bool UsesSpecial => _mode == MoveMode.Ballistic ||
+            (HasWaterHandler && WaterPhysics.SupportsMode(_mode)) ||
+            (HasFlightHandler && Flight.SupportsMode(_mode));
 
         public void Initialize(float moveSpeed, float acceleration, float friction, float gravity)
         {
@@ -36,6 +50,7 @@ namespace Game.Components
             if (_body == null)
             {
                 GD.PushError($"{Name}: Owner or parent must be CharacterBody3D.");
+                SetPhysicsProcess(false);
                 return;
             }
 
@@ -43,13 +58,38 @@ namespace Game.Components
             foreach (Node child in _body.GetChildren())
             {
                 if (child is WaterPhysicsComponent water)
-                {
-                    WaterPhysics = water;
-                    // Let the default-priority enemy controller submit its commands first.
-                    ProcessPhysicsPriority = 10;
-                    break;
-                }
+                    WaterPhysics ??= water;
+                else if (child is FlightComponent flight)
+                    Flight ??= flight;
             }
+
+            // Allow default-priority enemy controllers to issue movement commands first.
+            if (HasWaterHandler || HasFlightHandler || InitialMode == MoveMode.Ballistic)
+                ProcessPhysicsPriority = 10;
+
+            TrySetMode(InitialMode);
+        }
+
+        public bool SupportsMode(MoveMode mode)
+        {
+            if (mode is MoveMode.Grounded or MoveMode.Ballistic or MoveMode.Disabled)
+                return true;
+            bool water = HasWaterHandler && WaterPhysics.SupportsMode(mode);
+            bool flight = HasFlightHandler && Flight.SupportsMode(mode);
+            return water ^ flight; // Exactly one handler must claim a specialized mode.
+        }
+
+        public bool TrySetMode(MoveMode mode)
+        {
+            if (!SupportsMode(mode))
+            {
+                GD.PushError($"{Name}: no unique implemented handler for {mode}. Keeping {_mode}.");
+                return false;
+            }
+            // Do not reset velocity or issue movement here. The next physics tick
+            // delegates to the new mode using the existing body velocity.
+            _mode = mode;
+            return true;
         }
 
         public override void _PhysicsProcess(double delta)
@@ -58,62 +98,108 @@ namespace Game.Components
             float dt = (float)delta;
             if (dt <= 0f) return;
 
-            if (UsesWater)
+            // An independently removed handler must not leave an invalid mode active.
+            if (!SupportsMode(_mode))
             {
-                _body.MotionMode = CharacterBody3D.MotionModeEnum.Floating;
-                // Preserve the body's actual vertical velocity, including collision response.
-                // Legacy land knockback is already included in that velocity; don't add it twice.
-                _knockbackVelocity.Y = 0f;
-                _knockbackVelocity = _knockbackVelocity.Lerp(Vector3.Zero, Mathf.Clamp(_friction * dt, 0f, 1f));
-                float v = _body.Velocity.Y + _pendingWaterImpulseY + _unappliedLandImpulseY;
-                _pendingWaterImpulseY = 0f;
-                _unappliedLandImpulseY = 0f;
-                v = WaterPhysics.StepVertical(v, _gravity, dt);
-                _body.Velocity = new Vector3(
-                    _horizontalVelocity.X + _knockbackVelocity.X,
-                    v,
-                    _horizontalVelocity.Z + _knockbackVelocity.Z);
-                _body.MoveAndSlide();
-                _verticalVelocity = _body.Velocity.Y;
-                _wasUsingWater = true;
-                WaterPhysics.UpdateVisualAlignment(dt);
+                GD.PushWarning($"{Name}: handler for {_mode} disappeared; falling ballistically.");
+                _mode = MoveMode.Ballistic;
+            }
+
+            // Also needed during flight and ballistic motion for water-entry tests.
+            if (HasWaterHandler)
+                WaterPhysics.RefreshSurface();
+
+            bool waterActive = HasWaterHandler && WaterPhysics.SupportsMode(_mode);
+            bool flightActive = HasFlightHandler && Flight.SupportsMode(_mode);
+            if (HasWaterHandler && !waterActive) WaterPhysics.MarkInactive();
+            if (HasFlightHandler && !flightActive) Flight.MarkInactive();
+
+            // Disabled deliberately freezes locomotion, including gravity/knockback.
+            // It is not the mode for a natural fall (use Ballistic instead).
+            if (_mode == MoveMode.Disabled)
+            {
+                _body.MotionMode = _originalMotionMode;
+                _body.Velocity = Vector3.Zero;
+                _horizontalVelocity = _knockbackVelocity = Vector3.Zero;
+                _verticalVelocity = _pendingVerticalImpulse = _unappliedLandImpulseY = 0f;
+                _wasUsingSpecial = false;
+                if (HasWaterHandler) WaterPhysics.UpdateVisualAlignment(_mode, dt);
                 return;
             }
 
-            if (_wasUsingWater)
+            if (waterActive || flightActive || _mode == MoveMode.Ballistic)
             {
-                _body.MotionMode = _originalMotionMode;
-                _verticalVelocity = _body.Velocity.Y;
-                _wasUsingWater = false;
+                _body.MotionMode = CharacterBody3D.MotionModeEnum.Floating;
+                // All non-ground modes integrate the same actual vertical velocity.
+                // Knockback Y is a one-time impulse; do not add it twice on a transition.
+                _knockbackVelocity.Y = 0f;
+                _knockbackVelocity = _knockbackVelocity.Lerp(Vector3.Zero,
+                    Mathf.Clamp(_friction * dt, 0f, 1f));
+                float v = _body.Velocity.Y + _pendingVerticalImpulse + _unappliedLandImpulseY;
+                _pendingVerticalImpulse = _unappliedLandImpulseY = 0f;
+
+                if (waterActive)
+                    v = WaterPhysics.StepVertical(_mode, v, _gravity, dt);
+                else if (flightActive)
+                {
+                    float? surface = HasWaterHandler && WaterPhysics.HasWater
+                        ? WaterPhysics.SurfaceHeight : (float?)null;
+                    v = Flight.StepVertical(_mode, v, _gravity, dt, surface);
+                }
+                else // Ballistic: gravity only, preserving incoming velocity.
+                    v -= Mathf.Max(0f, _gravity) * dt;
+
+                _body.Velocity = new Vector3(
+                    _horizontalVelocity.X + _knockbackVelocity.X, v,
+                    _horizontalVelocity.Z + _knockbackVelocity.Z);
+                _wasUsingSpecial = true;
             }
-            // If a mode changed after an impulse was queued, preserve that impulse.
-            _knockbackVelocity.Y += _pendingWaterImpulseY;
-            _pendingWaterImpulseY = 0f;
+            else // Grounded: retain the previous land-enemy movement path.
+            {
+                if (_wasUsingSpecial)
+                {
+                    _body.MotionMode = _originalMotionMode;
+                    _verticalVelocity = _body.Velocity.Y;
+                    _wasUsingSpecial = false;
+                }
+                _knockbackVelocity.Y += _pendingVerticalImpulse;
+                _pendingVerticalImpulse = 0f;
+                if (!_body.IsOnFloor())
+                    _verticalVelocity -= _gravity * dt;
+                else if (_verticalVelocity < 0f)
+                    _verticalVelocity = -0.1f;
+                _knockbackVelocity = _knockbackVelocity.Lerp(Vector3.Zero, _friction * dt);
+                _body.Velocity = new Vector3(
+                    _horizontalVelocity.X + _knockbackVelocity.X,
+                    _verticalVelocity + _knockbackVelocity.Y,
+                    _horizontalVelocity.Z + _knockbackVelocity.Z);
+            }
 
-            // Original land movement path, unchanged for enemies without a water component.
-            if (!_body.IsOnFloor())
-                _verticalVelocity -= _gravity * dt;
-            else if (_verticalVelocity < 0f)
-                _verticalVelocity = -0.1f;
-
-            _knockbackVelocity = _knockbackVelocity.Lerp(Vector3.Zero, _friction * dt);
-            _body.Velocity = new Vector3(
-                _horizontalVelocity.X + _knockbackVelocity.X,
-                _verticalVelocity + _knockbackVelocity.Y,
-                _horizontalVelocity.Z + _knockbackVelocity.Z);
+            // The only movement call for composed bodies.
             _body.MoveAndSlide();
             _unappliedLandImpulseY = 0f;
-            if (WaterPhysics != null && IsInstanceValid(WaterPhysics))
-                WaterPhysics.UpdateVisualAlignment(dt);
+            if (_wasUsingSpecial) _verticalVelocity = _body.Velocity.Y;
+            if (HasWaterHandler) WaterPhysics.UpdateVisualAlignment(_mode, dt);
         }
 
         public void Move(Vector3 direction)
         {
-            if (_body == null) return;
+            if (_body == null || _mode == MoveMode.Disabled) return;
             direction.Y = 0f;
             direction = direction.Normalized();
             float dt = (float)GetPhysicsProcessDeltaTime();
             _horizontalVelocity = _horizontalVelocity.Lerp(direction * _moveSpeed, _acceleration * dt);
+        }
+
+        public void Move(Vector3 direction, float speedMultiplier)
+        {
+            if (_body == null || _mode == MoveMode.Disabled) return;
+            direction.Y = 0f;
+            direction = direction.Normalized();
+            float dt = (float)GetPhysicsProcessDeltaTime();
+            float blend = Mathf.Clamp(_acceleration * dt, 0f, 1f);
+            _horizontalVelocity = _horizontalVelocity.Lerp(
+                direction * (_moveSpeed * Mathf.Max(0f, speedMultiplier)), blend);
         }
 
         public void Stop()
@@ -124,10 +210,10 @@ namespace Game.Components
 
         public void ApplyKnockback(Vector3 force)
         {
-            if (UsesWater)
+            if (_mode == MoveMode.Disabled) return;
+            if (UsesSpecial)
             {
-                // Water damping handles vertical knockback as a one-time velocity change.
-                _pendingWaterImpulseY += force.Y;
+                _pendingVerticalImpulse += force.Y;
                 _knockbackVelocity += new Vector3(force.X, 0f, force.Z);
             }
             else

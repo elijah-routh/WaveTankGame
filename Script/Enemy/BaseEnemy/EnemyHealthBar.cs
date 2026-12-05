@@ -10,7 +10,7 @@ namespace Game.Enemy
         public override void _Ready()
         {
             if (HealthBar == null)
-                HealthBar = GetNodeOrNull<HealthBar>("SubViewport/HealthBar");
+                HealthBar = GetNodeOrNull<HealthBar>("SubViewport/HealthBar"); 
         }
 
         public void InitHealth(float maxHealth)
@@ -42,4 +42,4 @@ namespace Game.Enemy
             Visible = true;
         }
     }
-}
+} 
