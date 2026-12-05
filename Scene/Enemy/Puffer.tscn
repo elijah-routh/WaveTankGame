@@ -7,7 +7,7 @@
 [ext_resource type="Script" uid="uid://cgiws4dpe64rt" path="res://Script/Entity/HealthComponent.cs" id="3_ehycs"]
 [ext_resource type="Script" uid="uid://dblhsflas6dvv" path="res://Script/Entity/MoveComponent.cs" id="4_3hu55"]
 [ext_resource type="Script" uid="uid://dt5uvoi38oyf6" path="res://Script/Enemy/Pufferfish/PufferfishController.cs" id="5_p7lu2"]
-[ext_resource type="PackedScene" uid="uid://dj3utbkcft8us" path="res://Scene/Menu/EnemyHealthBar.tscn" id="8_p7lu2"]
+[ext_resource type="PackedScene" uid="uid://dj3utbkcft8us" path="res://Scene/HUD/EnemyHealthBar.tscn" id="8_p7lu2"]
 [ext_resource type="Script" uid="uid://b8gkilfanu7eh" path="res://Script/Entity/WaterPhysicsComponent.cs" id="9_vk23r"]
 [ext_resource type="Script" uid="uid://b6vxc0w0xn2t" path="res://Script/Entity/FlightComponent.cs" id="10_ee620"]
 

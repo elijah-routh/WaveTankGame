@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://b4ap8cdhqkx1h" path="res://jetski/SharkController.cs" id="1_1rjuo"]
 [ext_resource type="Script" uid="uid://bd3wjlu7g4qkv" path="res://jetski/SharkCamera.cs" id="2_dpdjl"]
-[ext_resource type="PackedScene" uid="uid://bk6vsvvvq2041" path="res://Scene/Menu/hud.tscn" id="3_dpdjl"]
+[ext_resource type="PackedScene" uid="uid://bk6vsvvvq2041" path="res://Scene/HUD/hud.tscn" id="3_dpdjl"]
 [ext_resource type="Script" uid="uid://dffjkknss4qnw" path="res://Script/Weapon/HarpoonController.cs" id="4_nx6w4"]
 [ext_resource type="Material" uid="uid://1socim47qhxu" path="res://Art/tankGunAlpha.tres" id="5_te6op"]
 [ext_resource type="Script" uid="uid://chmvkchg48xg7" path="res://Script/Weapon/WeaponController.cs" id="6_obkx5"]

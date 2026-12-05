@@ -35,7 +35,7 @@ public partial class PlayerCamera : Node3D
             @event as InputEventMouseMotion;
 
         _cameraInput =
-            mouse.ScreenRelative * MouseSensitivity;
+            mouse.ScreenRelative * MouseSensitivity * SettingsManager.MouseSensitivity;
     }
 
     public override void _PhysicsProcess(double delta)
@@ -46,21 +46,18 @@ public partial class PlayerCamera : Node3D
             GlobalPosition = Target.GlobalPosition + Offset;
         }
 
-        // Right stick input
         Vector2 controllerLook =
-            PlayerInput.CameraLook * ControllerSensitivity;
+            PlayerInput.CameraLook * ControllerSensitivity * SettingsManager.ControllerSensitivity;
 
-        // Combine controller + mouse
         Vector2 lookInput = controllerLook;
 
         if (_cameraInput != Vector2.Zero)
-        {
             lookInput += _cameraInput;
-        }
 
-        // Rotate camera
+        float pitch = SettingsManager.InvertY ? lookInput.Y : -lookInput.Y;
+
         Rotation += new Vector3(
-            -lookInput.Y,
+            pitch,
             -lookInput.X,
             0
         );

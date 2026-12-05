@@ -1,0 +1,35 @@
+[gd_scene format=3 uid="uid://d2bcewhi4amb4"]
+
+[ext_resource type="Script" uid="uid://73oexs06dl" path="res://Script/Menu/TabGameplay.cs" id="1_4bfnh"]
+
+[node name="TabGameplay" type="VBoxContainer" unique_id=692828302 node_paths=PackedStringArray("mouseSensitivitySlider", "controllerSensitivitySlider", "invertYButton")]
+script = ExtResource("1_4bfnh")
+mouseSensitivitySlider = NodePath("MouseSlider")
+controllerSensitivitySlider = NodePath("ControllerSlider")
+invertYButton = NodePath("InvertYButton")
+
+[node name="MouseLabel" type="Label" parent="." unique_id=1142609437]
+layout_mode = 2
+text = "Mouse Sensitivity"
+
+[node name="MouseSlider" type="HSlider" parent="." unique_id=865174566]
+layout_mode = 2
+min_value = 0.1
+max_value = 3.0
+step = 0.1
+value = 1.0
+
+[node name="ControllerLabel" type="Label" parent="." unique_id=1787304788]
+layout_mode = 2
+text = "Controller Sensitivity"
+
+[node name="ControllerSlider" type="HSlider" parent="." unique_id=1911478593]
+layout_mode = 2
+min_value = 0.1
+max_value = 3.0
+step = 0.1
+value = 1.0
+
+[node name="InvertYButton" type="CheckButton" parent="." unique_id=674697576]
+layout_mode = 2
+text = "Invert Y Axis"

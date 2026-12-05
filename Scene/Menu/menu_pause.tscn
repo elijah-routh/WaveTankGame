@@ -2,6 +2,7 @@
 
 [ext_resource type="Shader" uid="uid://ded3qeo7rxka2" path="res://Art/menuBlur.gdshader" id="1_5yaxq"]
 [ext_resource type="Script" uid="uid://mqau0kqnwsc0" path="res://Script/Menu/MenuPause.cs" id="1_twm0p"]
+[ext_resource type="PackedScene" uid="uid://qfi30mglvkfb" path="res://Scene/Menu/menu_settings.tscn" id="3_p5gtk"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_twm0p"]
 shader = ExtResource("1_5yaxq")
@@ -68,12 +69,15 @@ _data = {
 &"blur": SubResource("Animation_twm0p")
 }
 
-[node name="menu_pause" type="CanvasLayer" unique_id=559940024 node_paths=PackedStringArray("animationPlayer", "resumeButton", "quitButton")]
+[node name="menu_pause" type="CanvasLayer" unique_id=559940024 node_paths=PackedStringArray("animationPlayer", "resumeButton", "quitButton", "settingsButton", "mainPanel", "settingsMenu")]
 process_mode = 3
 script = ExtResource("1_twm0p")
 animationPlayer = NodePath("AnimationPlayer")
 resumeButton = NodePath("PanelContainer/VBoxContainer/ResumeButton")
 quitButton = NodePath("PanelContainer/VBoxContainer/QuitButton")
+settingsButton = NodePath("PanelContainer/VBoxContainer/SettingsButton")
+mainPanel = NodePath("PanelContainer")
+settingsMenu = NodePath("MenuSettings")
 
 [node name="ColorRect" type="ColorRect" parent="." unique_id=2035275984]
 material = SubResource("ShaderMaterial_twm0p")
@@ -111,5 +115,13 @@ layout_mode = 2
 size_flags_vertical = 3
 text = "Quit"
 
+[node name="SettingsButton" type="Button" parent="PanelContainer/VBoxContainer" unique_id=599310814]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Settings"
+
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=677673269]
 libraries/ = SubResource("AnimationLibrary_nsoem")
+
+[node name="MenuSettings" parent="." unique_id=937859236 instance=ExtResource("3_p5gtk")]
+visible = false

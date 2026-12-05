@@ -1,0 +1,65 @@
+[gd_scene format=3 uid="uid://qfi30mglvkfb"]
+
+[ext_resource type="Script" uid="uid://bd314hp5mqy7e" path="res://Script/Menu/MenuSettings.cs" id="1_egg02"]
+[ext_resource type="PackedScene" uid="uid://d1au4licgp730" path="res://Scene/Menu/tab_audio_visual.tscn" id="2_63251"]
+[ext_resource type="PackedScene" uid="uid://d2bcewhi4amb4" path="res://Scene/Menu/tab_gameplay.tscn" id="3_67o5o"]
+[ext_resource type="PackedScene" uid="uid://dkm5mbn17aj5q" path="res://Scene/Menu/tab_dev_tool.tscn" id="4_74ill"]
+
+[node name="MenuSettings" type="Control" unique_id=937859236 node_paths=PackedStringArray("backButton")]
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 0
+size_flags_vertical = 0
+script = ExtResource("1_egg02")
+backButton = NodePath("PanelContainer/VBoxContainer/BackButton")
+
+[node name="PanelContainer" type="PanelContainer" parent="." unique_id=928950309]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -71.5
+offset_top = -73.5
+offset_right = 71.5
+offset_bottom = 73.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer" unique_id=862240598]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="PanelContainer/VBoxContainer" unique_id=1863793387]
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Settings"
+
+[node name="TabContainer" type="TabContainer" parent="PanelContainer/VBoxContainer" unique_id=880526260]
+layout_mode = 2
+current_tab = 0
+
+[node name="TabAudioVisual" parent="PanelContainer/VBoxContainer/TabContainer" unique_id=1587485326 instance=ExtResource("2_63251")]
+layout_mode = 2
+metadata/_tab_index = 0
+
+[node name="TabGameplay" parent="PanelContainer/VBoxContainer/TabContainer" unique_id=692828302 instance=ExtResource("3_67o5o")]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 1
+
+[node name="TabDevTool" parent="PanelContainer/VBoxContainer/TabContainer" unique_id=573847738 instance=ExtResource("4_74ill")]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 2
+
+[node name="BackButton" type="Button" parent="PanelContainer/VBoxContainer" unique_id=949859417]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Back"

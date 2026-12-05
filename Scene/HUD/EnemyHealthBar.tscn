@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dj3utbkcft8us"]
 
 [ext_resource type="Script" uid="uid://dyp0281xf4hgn" path="res://Script/Entity/EnemyHealthBar.cs" id="1_3s1a5"]
-[ext_resource type="PackedScene" uid="uid://b0sjrn1cmy1x5" path="res://Scene/Menu/HealthBar.tscn" id="1_5bghe"]
+[ext_resource type="PackedScene" uid="uid://bc5oehkxb5ey8" path="res://Scene/HUD/HealthBar.tscn" id="1_5bghe"]
 
 [sub_resource type="ViewportTexture" id="ViewportTexture_5bghe"]
 viewport_path = NodePath("SubViewport")

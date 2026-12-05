@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://bc5oehkxb5ey8"]
 
-[ext_resource type="Script" uid="uid://pkx3ai8goapk" path="res://Script/Menu/HealthBar.cs" id="1_0qpnr"]
+[ext_resource type="Script" uid="uid://pkx3ai8goapk" path="res://Script/HUD/HealthBar.cs" id="1_0qpnr"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_cvj5l"]
 

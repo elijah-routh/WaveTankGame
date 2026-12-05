@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 [autoload]
 
 SoundManager="*uid://t4hhfr677r73"
+SettingsManager="*uid://3qg2fma4hq48"
 
 [dotnet]
 

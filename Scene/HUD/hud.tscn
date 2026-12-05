@@ -1,12 +1,12 @@
 [gd_scene format=3 uid="uid://bk6vsvvvq2041"]
 
-[ext_resource type="Script" uid="uid://bpf57o0yvii5l" path="res://Script/Menu/HUD.cs" id="1_3quw2"]
+[ext_resource type="Script" uid="uid://bpf57o0yvii5l" path="res://Script/HUD/HUD.cs" id="1_3quw2"]
 [ext_resource type="Texture2D" uid="uid://b20mrjlr4nl0o" path="res://Assets/Images/FunnyFish.png" id="1_cevek"]
-[ext_resource type="Script" uid="uid://cd3y4al2n7y44" path="res://Scene/Menu/Reticle.cs" id="3_11exn"]
-[ext_resource type="PackedScene" uid="uid://bc5oehkxb5ey8" path="res://Scene/Menu/HealthBar.tscn" id="4_id85m"]
-[ext_resource type="Script" uid="uid://droxvi4u7mxpp" path="res://Script/Menu/AmmoBar.cs" id="6_2s64n"]
+[ext_resource type="Script" uid="uid://cd3y4al2n7y44" path="res://Script/HUD/Reticle.cs" id="3_11exn"]
+[ext_resource type="PackedScene" uid="uid://bc5oehkxb5ey8" path="res://Scene/HUD/HealthBar.tscn" id="4_id85m"]
+[ext_resource type="Script" uid="uid://droxvi4u7mxpp" path="res://Script/HUD/AmmoBar.cs" id="6_2s64n"]
 [ext_resource type="Texture2D" uid="uid://b1ioe630nept8" path="res://Assets/Images/harpoon-chain.png" id="7_2s64n"]
-[ext_resource type="Script" uid="uid://cmtwlr0eqj3ge" path="res://Script/Menu/BoostBar.cs" id="7_boost"]
+[ext_resource type="Script" uid="uid://cmtwlr0eqj3ge" path="res://Script/HUD/BoostBar.cs" id="7_boost"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gs7re"]
 bg_color = Color(0, 0, 0, 0.33333334)

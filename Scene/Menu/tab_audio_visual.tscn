@@ -1,0 +1,55 @@
+[gd_scene format=3 uid="uid://d1au4licgp730"]
+
+[ext_resource type="Script" uid="uid://dvwgfrrf44y4l" path="res://Script/Menu/TabAudioVideo.cs" id="1_5t0ve"]
+
+[node name="TabAudioVisual" type="VBoxContainer" unique_id=1587485326 node_paths=PackedStringArray("masterVolumeSlider", "musicVolumeSlider", "sfxVolumeSlider", "fullscreenButton")]
+script = ExtResource("1_5t0ve")
+masterVolumeSlider = NodePath("MasterVolumeSlider")
+musicVolumeSlider = NodePath("MusicVolumeSlider")
+sfxVolumeSlider = NodePath("SFXVolumeSlider")
+fullscreenButton = NodePath("FullscreenButton")
+
+[node name="AudioLabel" type="Label" parent="." unique_id=1637400495]
+layout_mode = 2
+text = "Audio"
+
+[node name="MasterVolumeLabel" type="Label" parent="." unique_id=93132672]
+layout_mode = 2
+text = "Master Volume"
+
+[node name="MasterVolumeSlider" type="HSlider" parent="." unique_id=793456824]
+layout_mode = 2
+max_value = 1.0
+step = 0.05
+value = 0.5
+
+[node name="MusicVolumeLabel" type="Label" parent="." unique_id=220255594]
+layout_mode = 2
+text = "Music Volume"
+
+[node name="MusicVolumeSlider" type="HSlider" parent="." unique_id=825262128]
+layout_mode = 2
+max_value = 1.0
+step = 0.05
+value = 0.5
+
+[node name="SFXVolumeLabel" type="Label" parent="." unique_id=1509489471]
+layout_mode = 2
+text = "SFX Volume"
+
+[node name="SFXVolumeSlider" type="HSlider" parent="." unique_id=2102471928]
+layout_mode = 2
+max_value = 1.0
+step = 0.05
+value = 0.5
+
+[node name="HSeparator" type="HSeparator" parent="." unique_id=1169433982]
+layout_mode = 2
+
+[node name="VideoLabel" type="Label" parent="." unique_id=1309405958]
+layout_mode = 2
+text = "Video"
+
+[node name="FullscreenButton" type="CheckButton" parent="." unique_id=299460982]
+layout_mode = 2
+text = "Fullscreen"

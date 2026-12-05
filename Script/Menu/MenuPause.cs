@@ -5,11 +5,19 @@ public partial class MenuPause : CanvasLayer
     [Export] private AnimationPlayer animationPlayer;
     [Export] private Button resumeButton;
     [Export] private Button quitButton;
+    [Export] private Button settingsButton;
+
+    [Export] private Control mainPanel;
+    [Export] private MenuSettings settingsMenu;
 
     public override void _Ready()
     {
         resumeButton.Pressed += ResumeGame;
         quitButton.Pressed += QuitToTitle;
+        settingsButton.Pressed += ShowSettings;
+
+        settingsMenu.BackRequested += HideSettings;
+        settingsMenu.Hide();
 
         SetPaused(false);
     }
@@ -50,5 +58,17 @@ public partial class MenuPause : CanvasLayer
         SetPaused(false);
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().ChangeSceneToFile("res://Scene/Menu/menu_title.tscn");
+    }
+    private void ShowSettings()
+    {
+        mainPanel.Hide();
+        settingsMenu.Open();
+    }
+
+    private void HideSettings()
+    {
+        settingsMenu.Hide();
+        mainPanel.Show();
+        settingsButton.GrabFocus();
     }
 }

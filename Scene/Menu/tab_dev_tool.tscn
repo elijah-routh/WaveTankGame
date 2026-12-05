@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://dkm5mbn17aj5q"]
+
+[ext_resource type="Script" uid="uid://cwnec2i6in555" path="res://Script/Menu/TabDevTool.cs" id="1_bytnf"]
+
+[node name="TabDevTool" type="VBoxContainer" unique_id=573847738 node_paths=PackedStringArray("showFpsButton", "showFrameTimeButton", "printDebugButton")]
+script = ExtResource("1_bytnf")
+showFpsButton = NodePath("ShowFPSButton")
+showFrameTimeButton = NodePath("ShowFrameTimeButton")
+printDebugButton = NodePath("PrintDebugButton")
+
+[node name="ShowFPSButton" type="CheckButton" parent="." unique_id=1690285856]
+layout_mode = 2
+text = "FPS"
+
+[node name="ShowFrameTimeButton" type="CheckButton" parent="." unique_id=1574443534]
+layout_mode = 2
+text = "FrameTime"
+
+[node name="PrintDebugButton" type="Button" parent="." unique_id=613893674]
+layout_mode = 2
+text = "Print Debug"
