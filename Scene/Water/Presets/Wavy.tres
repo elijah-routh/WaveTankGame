@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WavePreset" format=3 uid="uid://bork6qjidm1fq"]
+
+[ext_resource type="Script" uid="uid://dg7pevgbjhxxh" path="res://Script/Menu/WavePreset.cs" id="1_lq5jf"]
+
+[resource]
+script = ExtResource("1_lq5jf")
+Title = "Wavy"
+SwellSpeed = 6.0
+SwellAmplitude = 1.4
+SwellBEnabled = true
+SwellSpeedB = 7.3
+SwellAmplitudeB = 0.7
+SwellCEnabled = true
+SwellSpeedC = 5.0
+SwellAmplitudeC = 0.45
+ChopSpeedA = 3.5
+ChopAmplitudeA = 0.35
+ChopSpeedB = 2.5
+ChopAmplitudeB = 0.22
+ChopSpeedC = 2.0
+ChopAmplitudeC = 0.12
+metadata/_custom_type_script = "uid://dg7pevgbjhxxh"

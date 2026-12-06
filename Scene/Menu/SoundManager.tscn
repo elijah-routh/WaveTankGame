@@ -13,7 +13,9 @@ LevelMusic = ExtResource("3_jbr3g")
 ButtonPlayer = NodePath("ButtonPlayer")
 
 [node name="MusicPlayer" type="AudioStreamPlayer" parent="." unique_id=359551822]
-volume_db = -34.317
+stream = ExtResource("3_jbr3g")
+volume_db = -25.0
 
 [node name="ButtonPlayer" type="AudioStreamPlayer" parent="." unique_id=806121701]
 stream = ExtResource("4_412vp")
+volume_db = -20.0

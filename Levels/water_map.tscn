@@ -169,16 +169,20 @@ environment = SubResource("Environment_h2ovn")
 
 [node name="WaterPlane" parent="WorldEnvironment" unique_id=507181257 instance=ExtResource("26_n6eb2")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -5, 0)
+SwellLength = 60.0
 SwellBEnabled = true
 SwellCEnabled = true
+ChopLengthC = 9.0
 GerstnerSteepness = 0.4
 StokesScale = 0.0
 MacroOffsetStrength = 15.0
 RegionalOffsetStrength = 10.0
 LocalOffsetStrength = 5.0
 SwellHeightVariation = 1.0
-ChopHeightVariation = 1.0
+SwellSpacingVariation = 5.0
+SpacingFrequency = 0.0
 HeightMax = 1.8
+HeightSpacing = 0.0
 FreezeWaves = false
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="WorldEnvironment" unique_id=450139916]

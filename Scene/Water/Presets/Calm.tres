@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WavePreset" format=3 uid="uid://r5om6neajhln"]
+
+[ext_resource type="Script" uid="uid://dg7pevgbjhxxh" path="res://Script/Menu/WavePreset.cs" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+SwellAmplitude = 0.45
+SwellAmplitudeB = 0.2
+SwellAmplitudeC = 0.12
+ChopAmplitudeA = 0.12
+ChopSpeedB = 1.6
+ChopAmplitudeB = 0.08
+ChopSpeedC = 1.2
+ChopAmplitudeC = 0.04

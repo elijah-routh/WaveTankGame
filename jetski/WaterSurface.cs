@@ -104,6 +104,8 @@ public partial class WaterSurface : MeshInstance3D
     private readonly Vector4[] _rippleShape = new Vector4[MaxRipples];
     private int _rippleCount;
 
+    public WavePreset CurrentPreset { get; private set; }
+
     public override void _Ready()
     {
         AddToGroup("water_surface");
@@ -123,6 +125,47 @@ public partial class WaterSurface : MeshInstance3D
         AdvanceRipples((float)delta);
         RebuildWaveSet();
         PushShaderParameters();
+    }
+
+  
+    public void ApplyPreset(WavePreset preset)
+    {
+        if (preset == null)
+            return;
+
+        SwellSpeed = preset.SwellSpeed;
+        SwellAmplitude = preset.SwellAmplitude;
+
+        SwellBEnabled = preset.SwellBEnabled;
+        SwellSpeedB = preset.SwellSpeedB;
+        SwellAmplitudeB = preset.SwellAmplitudeB;
+
+        SwellCEnabled = preset.SwellCEnabled;
+        SwellSpeedC = preset.SwellSpeedC;
+        SwellAmplitudeC = preset.SwellAmplitudeC;
+
+        ChopSpeedA = preset.ChopSpeedA;
+        ChopAmplitudeA = preset.ChopAmplitudeA;
+
+        ChopSpeedB = preset.ChopSpeedB;
+        ChopAmplitudeB = preset.ChopAmplitudeB;
+
+        ChopSpeedC = preset.ChopSpeedC;
+        ChopAmplitudeC = preset.ChopAmplitudeC;
+
+        SwellHeightVariation = preset.SwellHeightVariation;
+        ChopHeightVariation = preset.ChopHeightVariation;
+
+        HeightMin = preset.HeightMin;
+        HeightMax = preset.HeightMax;
+
+        CurrentPreset = preset;
+
+        if (_shader != null)
+        {
+            RebuildWaveSet();
+            PushShaderParameters();
+        }
     }
 
     /// <summary>

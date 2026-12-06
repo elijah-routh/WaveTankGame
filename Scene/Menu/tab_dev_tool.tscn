@@ -1,12 +1,17 @@
 [gd_scene format=3 uid="uid://dkm5mbn17aj5q"]
 
 [ext_resource type="Script" uid="uid://cwnec2i6in555" path="res://Script/Menu/TabDevTool.cs" id="1_bytnf"]
+[ext_resource type="Resource" uid="uid://r5om6neajhln" path="res://Scene/Water/Presets/Calm.tres" id="2_1ve2s"]
+[ext_resource type="Resource" uid="uid://byrbg70gat8fc" path="res://Scene/Water/Presets/Stormy.tres" id="3_617g4"]
+[ext_resource type="Resource" uid="uid://bork6qjidm1fq" path="res://Scene/Water/Presets/Wavy.tres" id="4_1xhtp"]
 
-[node name="TabDevTool" type="VBoxContainer" unique_id=573847738 node_paths=PackedStringArray("showFpsButton", "showFrameTimeButton", "printDebugButton")]
+[node name="TabDevTool" type="VBoxContainer" unique_id=573847738 node_paths=PackedStringArray("showFpsButton", "showFrameTimeButton", "printDebugButton", "wavePresetOption")]
 script = ExtResource("1_bytnf")
 showFpsButton = NodePath("ShowFPSButton")
 showFrameTimeButton = NodePath("ShowFrameTimeButton")
 printDebugButton = NodePath("PrintDebugButton")
+wavePresetOption = NodePath("WavePresetContainer/WavePresetOption")
+wavePresets = [ExtResource("2_1ve2s"), ExtResource("3_617g4"), ExtResource("4_1xhtp")]
 
 [node name="ShowFPSButton" type="CheckButton" parent="." unique_id=1690285856]
 layout_mode = 2
@@ -19,3 +24,19 @@ text = "FrameTime"
 [node name="PrintDebugButton" type="Button" parent="." unique_id=613893674]
 layout_mode = 2
 text = "Print Debug"
+
+[node name="HSeparator" type="HSeparator" parent="." unique_id=836573561]
+layout_mode = 2
+
+[node name="WavePresetLabel" type="Label" parent="." unique_id=998027778]
+layout_mode = 2
+text = "Wave Preset"
+
+[node name="WavePresetContainer" type="HBoxContainer" parent="." unique_id=601989695]
+layout_mode = 2
+
+[node name="WavePresetLabel" type="Label" parent="WavePresetContainer" unique_id=147775954]
+layout_mode = 2
+
+[node name="WavePresetOption" type="OptionButton" parent="WavePresetContainer" unique_id=1846402332]
+layout_mode = 2
