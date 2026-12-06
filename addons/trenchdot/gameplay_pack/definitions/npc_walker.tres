@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="TrenchDotFGDPointClass" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://addons/trenchdot/src/fgd/func_godot_fgd_point_class.gd" id="1_class"]
+[ext_resource type="Script" path="res://trenchdot/entities/scripts/td_npc.gd" id="2_script"]
+
+[resource]
+script = ExtResource("1_class")
+classname = "npc_walker"
+description = "A scripted actor that walks a chain of path_corner entities playing animations, for in game cutscenes."
+script_class = ExtResource("2_script")
+class_properties = Dictionary[String, Variant]({
+"targetname": "",
+"model": "",
+"target": "",
+"speed": 2.0,
+"loop": false,
+"start_active": false,
+"walk_anim": "walk",
+"idle_anim": "idle",
+"face_travel": true,
+"collision": {
+"default": "default",
+"none": "none",
+"box": "box",
+"convex hull": "convex",
+"convex decomposition": "decomposition",
+"trimesh": "trimesh"
+},
+"collision_layer": "",
+"collision_mask": ""
+})
+class_property_descriptions = Dictionary[String, Variant]({
+"targetname": "Name",
+"model": "res:// scene giving the actor its mesh and AnimationPlayer",
+"target": "First path_corner to walk to",
+"speed": "Meters per second",
+"loop": "Returns to the first corner after the last",
+"start_active": "Walks from map load",
+"walk_anim": "Animation played while walking",
+"idle_anim": "Animation played while stopped",
+"face_travel": "Turns to face its direction of travel",
+"collision": ["Collision shape built from the model. default uses the project setting trenchdot/collision/model_shape, convex unless changed. A character body cannot use trimesh, it builds convex hulls instead", "default"],
+"collision_layer": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the project default, none puts it on no layer",
+"collision_mask": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the project default, none detects nothing"
+})
+meta_properties = Dictionary[String, Variant]({
+"color": Color(1, 0.3019608, 0.42745098, 1),
+"size": AABB(-16, -16, 0, 16, 16, 64),
+"property_types": {"model": "resource"},
+"inputs": ["start", "stop", "walk_to", "play_anim", "face"],
+"outputs": ["arrived", "reached_goal", "finished"]
+})
+node_class = "CharacterBody3D"

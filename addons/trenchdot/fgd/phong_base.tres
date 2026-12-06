@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="TrenchDotFGDBaseClass" load_steps=2 format=3 uid="uid://b3aa2jvuyfk7d"]
+
+[ext_resource type="Script" uid="uid://b1win1vv8jjbb" path="res://addons/trenchdot/src/fgd/func_godot_fgd_base_class.gd" id="1_04y3n"]
+
+[resource]
+script = ExtResource("1_04y3n")
+classname = "Phong"
+description = "Phong shading options for SolidClass geometry."
+class_properties = Dictionary[String, Variant]({
+"_phong": {
+"Disabled": 0,
+"Smooth shading": 1
+},
+"_phong_angle": 89.0
+})
+class_property_descriptions = Dictionary[String, Variant]({
+"_phong": ["Phong shading", 0],
+"_phong_angle": "Phong smoothing angle"
+})

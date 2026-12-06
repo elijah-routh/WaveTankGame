@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="TrenchDotFGDSolidClass" load_steps=5 format=3 uid="uid://pdgr8rv7e2cm"]
+
+[ext_resource type="Resource" uid="uid://b3aa2jvuyfk7d" path="res://addons/trenchdot/fgd/phong_base.tres" id="1_5mwee"]
+[ext_resource type="Script" uid="uid://1026ugd6wxnq" path="res://addons/trenchdot/src/fgd/func_godot_fgd_solid_class.gd" id="2_8o081"]
+[ext_resource type="Resource" uid="uid://bja28pnpipn5s" path="res://addons/trenchdot/fgd/vertex_merge_distance_base.tres" id="2_bp8pb"]
+[ext_resource type="Resource" uid="uid://5bcjqcmeuly4" path="res://addons/trenchdot/fgd/cull_interior_faces.tres" id="3_xnsya"]
+
+[resource]
+script = ExtResource("2_8o081")
+build_occlusion = true
+collision_shape_type = 2
+collision_mask = 0
+classname = "func_geo"
+description = "Static collidable geometry. Builds a StaticBody3D with a MeshInstance3D, a single concave CollisionShape3D, and an OccluderInstance3D."
+base_classes = Array[Resource]([ExtResource("1_5mwee"), ExtResource("2_bp8pb"), ExtResource("3_xnsya")])
+meta_properties = Dictionary[String, Variant]({
+"color": Color(0.8, 0.8, 0.8, 1)
+})
+node_class = "StaticBody3D"

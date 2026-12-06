@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="TrenchDotFGDSolidClass" load_steps=5 format=3 uid="uid://bdsfvtksjm804"]
+
+[ext_resource type="Script" uid="uid://1026ugd6wxnq" path="res://addons/trenchdot/src/fgd/func_godot_fgd_solid_class.gd" id="1_62t8m"]
+[ext_resource type="Resource" uid="uid://bja28pnpipn5s" path="res://addons/trenchdot/fgd/vertex_merge_distance_base.tres" id="1_h1046"]
+[ext_resource type="Resource" uid="uid://5bcjqcmeuly4" path="res://addons/trenchdot/fgd/cull_interior_faces.tres" id="2_ky6lr"]
+[ext_resource type="Resource" path="res://addons/trenchdot/fgd/trenchdot/worldspawn_keys.tres" id="3_keys"]
+
+[resource]
+script = ExtResource("1_62t8m")
+spawn_type = 0
+origin_type = 1
+collision_mask = 0
+classname = "worldspawn"
+description = "Default static world geometry. Builds a StaticBody3D with a single MeshInstance3D and a single convex CollisionShape3D shape."
+base_classes = Array[Resource]([ExtResource("1_h1046"), ExtResource("2_ky6lr")])
+meta_properties = Dictionary[String, Variant]({
+"color": Color(0.8, 0.8, 0.8, 1),
+"editor_properties": ExtResource("3_keys")
+})
+node_class = "StaticBody3D"

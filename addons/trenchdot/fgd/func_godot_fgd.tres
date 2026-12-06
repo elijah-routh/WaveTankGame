@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TrenchDotFGDFileBase" load_steps=10 format=3 uid="uid://oxs8qhou3oht"]
+
+[ext_resource type="Script" uid="uid://bmds3h412e010" path="res://addons/trenchdot/src/fgd/func_godot_fgd_file.gd" id="1_axt3h"]
+[ext_resource type="Resource" uid="uid://b3aa2jvuyfk7d" path="res://addons/trenchdot/fgd/phong_base.tres" id="1_ehab8"]
+[ext_resource type="Resource" uid="uid://bja28pnpipn5s" path="res://addons/trenchdot/fgd/vertex_merge_distance_base.tres" id="2_7jebp"]
+[ext_resource type="Resource" uid="uid://bdsfvtksjm804" path="res://addons/trenchdot/fgd/worldspawn.tres" id="2_ri2rx"]
+[ext_resource type="Resource" uid="uid://pdgr8rv7e2cm" path="res://addons/trenchdot/fgd/func_geo.tres" id="3_7jigp"]
+[ext_resource type="Resource" uid="uid://d73tmkcunwkp" path="res://addons/trenchdot/fgd/func_detail.tres" id="3_fqfww"]
+[ext_resource type="Resource" uid="uid://5bcjqcmeuly4" path="res://addons/trenchdot/fgd/cull_interior_faces.tres" id="3_h5cmk"]
+[ext_resource type="Resource" uid="uid://bj0p3kp5abbwy" path="res://addons/trenchdot/fgd/func_illusionary.tres" id="4_c4ucw"]
+[ext_resource type="Resource" uid="uid://bibanbh6xwq4d" path="res://addons/trenchdot/fgd/func_detail_illusionary.tres" id="5_b2q3p"]
+
+[resource]
+script = ExtResource("1_axt3h")
+entity_definitions = Array[Resource]([ExtResource("1_ehab8"), ExtResource("2_7jebp"), ExtResource("3_h5cmk"), ExtResource("2_ri2rx"), ExtResource("3_7jigp"), ExtResource("3_fqfww"), ExtResource("5_b2q3p"), ExtResource("4_c4ucw")])

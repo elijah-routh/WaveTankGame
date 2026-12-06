@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TrenchDotMapSettings" load_steps=5 format=3 uid="uid://osqr3wvlub31"]
+
+[ext_resource type="Material" uid="uid://br84kx6ij38u6" path="res://addons/trenchdot/textures/default_material.tres" id="1_8l5wm"]
+[ext_resource type="Script" uid="uid://bndg1yv2go0mh" path="res://addons/trenchdot/src/map/func_godot_map_settings.gd" id="1_dlf23"]
+[ext_resource type="Resource" uid="uid://oxs8qhou3oht" path="res://addons/trenchdot/fgd/func_godot_fgd.tres" id="2_hf4oi"]
+[ext_resource type="Resource" path="res://addons/trenchdot/fgd/trenchdot_default_fgd.tres" id="5_gtfgd"]
+
+[resource]
+script = ExtResource("1_dlf23")
+entity_fgd = ExtResource("5_gtfgd")

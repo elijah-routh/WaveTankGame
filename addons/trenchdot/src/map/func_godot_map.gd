@@ -1,0 +1,309 @@
+@tool
+@icon("res://addons/trenchdot/icons/icon_slipgate3d.svg")
+class_name TrenchDotMap extends Node3D
+## Scene generator node that builds a .tdm map according to its [TrenchDotMapSettings].
+##
+## A scene generator node that parses a .tdm map. It uses a [TrenchDotMapSettings] 
+## and the [TrenchDotFGDFileBase] contained within in order to determine what is built and how it is built.[br][br]
+## If your map is not building correctly, double check your [member map_settings] to make sure you're using 
+## the correct [TrenchDotMapSettings].
+
+const _SIGNATURE: String = "[MAP]"
+## Project setting naming the map settings of map nodes that have none.
+const SETTING_DEFAULT_MAP_SETTINGS := "trenchdot/default_map_settings"
+## The addon's own map settings, the project setting's default.
+const ADDON_MAP_SETTINGS := "res://addons/trenchdot/func_godot_default_map_settings.tres"
+## The units per meter a map node without [member map_settings] was built with, see
+## [method TrenchDotIO.units_per_meter].
+const UNITS_META := &"_td_units_per_meter"
+
+## Bitflag settings that control various aspects of the build process.
+enum BuildFlags {
+	UNWRAP_UV2 			= 1 << 0,	## Unwrap UV2s during geometry generation for lightmap baking.
+	SHOW_PROFILE_INFO 	= 1 << 1,	## Print build step information during build process.
+	DISABLE_SMOOTHING	= 1 << 2,	## Force disable processing of vertex normal smooth shading.
+	PRINT_REPORT		= 1 << 3	## Print the [member build_report] after each build.
+}
+
+## Emitted when the build process fails.
+signal build_failed
+
+## Emitted when the build process succesfully completes.
+signal build_complete
+
+## Emitted in the running game once the map's materials were drawn off screen, see [member warm_up_shaders].
+signal warmed_up
+
+@export_tool_button("Build Map","CollisionShape3D") var _build_func: Callable = build
+@export_tool_button("Clear Map","Skeleton3D") var _clear_func: Callable = clear_children
+
+@export_category("Map")
+## Local path to the .tdm map to build a scene from.
+@export_file("*.tdm", "*." + TrenchDotLegacy.MAP_EXTENSION) var local_map_file: String = ""
+
+## Global path to the .tdm map to build a scene from. Overrides [member TrenchDotMap.local_map_file].
+@export_global_file("*.tdm", "*." + TrenchDotLegacy.MAP_EXTENSION) var global_map_file: String = ""
+
+## Rebuild automatically when the TrenchDot editor reports that this map was saved (live link).
+@export var auto_rebuild_on_save: bool = true
+
+# Map path used by code. Do it this way to support both global and local paths.
+var _map_file_internal: String = ""
+
+## Map settings resource that defines map build scale, textures location, entity definitions, and more. Left empty,
+## the map builds with the one the [code]trenchdot/default_map_settings[/code] project setting names, see
+## [method get_map_settings].
+@export var map_settings: TrenchDotMapSettings
+
+@export_category("Build")
+## [enum BuildFlags] that can affect certain aspects of the build process.
+@export_flags("Unwrap UV2:1", "Show Profiling Info:2", "Disable Smooth Shading:4", "Print Build Report:8") var build_flags: int = 0
+
+## The hyperplane is an initial plane that all geometry faces are cut from, like a large sheet of marble before a sculptor begins chiseling. 
+## The hyperplane size would need to be able to cover your map's potential total area.
+## Smaller values can minimize floating point errors, reducing the effect of gaps between polygon seams.
+## Measured in Godot units, not Quake units.
+@export_range(256.0, 2048.0, 128.0) var hyperplane_size: float = 512.0
+
+## Light the map with what Bake Lighting in the TrenchDot editor stored in it: the build adds a [LightmapGI] with
+## that bake and sets each light's bake mode from its bake_mode key. Turn it off to bake with Godot's own
+## [LightmapGI] or another lightmapper, the Unwrap UV2 build flag then gives the meshes their UV2.
+@export var use_baked_lighting: bool = true
+
+## In the running game, draw each material of the map once off screen after it builds or loads, so its render
+## pipelines compile then and not on the first frame an area shows. [signal warmed_up] follows when that is done.
+## Turn it off to call [method TrenchDotWarmUp.warm_shaders] yourself, for example once after all maps and the game's
+## environment are in place. Headless runs skip the drawing and only emit the signal.
+@export var warm_up_shaders: bool = true
+
+## What the last build made and could not find, see [TrenchDotBuildReport]. [method build] returns it too.
+var build_report: Dictionary = {}
+
+func _enter_tree() -> void:
+	TrenchDotLegacy.upgrade_metadata(self)
+
+func _ready() -> void:
+	if get_child_count() > 0:
+		_warm_up()
+
+## The map settings a build uses: [member map_settings], or [method default_map_settings] when it is empty.
+func get_map_settings() -> TrenchDotMapSettings:
+	return map_settings if map_settings else default_map_settings()
+
+## The map settings the [code]trenchdot/default_map_settings[/code] project setting names, null when it names none.
+static func default_map_settings() -> TrenchDotMapSettings:
+	var path := str(ProjectSettings.get_setting(SETTING_DEFAULT_MAP_SETTINGS, ADDON_MAP_SETTINGS))
+	return load(path) as TrenchDotMapSettings if path != "" and ResourceLoader.exists(path) else null
+
+func _warm_up() -> void:
+	if Engine.is_editor_hint() or not warm_up_shaders or not is_inside_tree():
+		return
+	if DisplayServer.get_name() == "headless":
+		warmed_up.emit.call_deferred()
+		return
+	TrenchDotWarmUp.warm_shaders(self).finished.connect(warmed_up.emit)
+
+## Map build failure handler. Displays error message and emits [signal build_failed] signal.
+func fail_build(reason: String, notify: bool = false) -> void:
+	push_error(_SIGNATURE, " ", reason)
+	if notify:
+		build_failed.emit()
+
+## Frees all children of the map node, except [TrenchDotOverlay] nodes and nodes in the [code]trenchdot_keep[/code] group, which keep their
+## place and node instances. Any other user created node directly under the map is freed with the generated ones.
+func clear_children() -> void:
+	for child in get_children():
+		if TrenchDotOverlay.is_kept(child):
+			continue
+		remove_child(child)
+		child.queue_free()
+	for meta in [TrenchDotIO.CACHE_META, TrenchDotBuild.SOURCE_HASH_META, TrenchDotBuild.DEFINITIONS_META]:
+		if has_meta(meta):
+			remove_meta(meta)
+	if Engine.is_editor_hint():
+		Engine.get_singleton(&"EditorInterface").mark_scene_as_unsaved()
+
+## Checks if a map file for the build process is provided and can be found.
+func verify() -> Error:
+	# Prioritize global map file path for building at runtime
+	_map_file_internal = global_map_file if global_map_file != "" else local_map_file
+	
+	if _map_file_internal.is_empty():
+		fail_build("Cannot build empty map file.")
+		return ERR_INVALID_PARAMETER
+	
+	# Retrieve real path if needed
+	if _map_file_internal.begins_with("uid://"):
+		var uid := ResourceUID.text_to_id(_map_file_internal)
+		if not ResourceUID.has_id(uid):
+			fail_build("Error: failed to retrieve path for UID (%s)" % _map_file_internal)
+			return ERR_DOES_NOT_EXIST
+		_map_file_internal = ResourceUID.get_id_path(uid)
+
+	if not _map_file_internal.get_extension().to_lower() in TrenchDotBuild.MAP_FILES:
+		fail_build("%s is not a .tdm map." % _map_file_internal)
+		return ERR_FILE_UNRECOGNIZED
+
+	if not FileAccess.file_exists(_map_file_internal):
+		if not FileAccess.file_exists(_map_file_internal + ".import"):
+			fail_build("Map file %s does not exist." % _map_file_internal)
+			return ERR_DOES_NOT_EXIST
+	
+	return OK
+
+## Builds the [member global_map_file]. If not set, builds the [member local_map_file].
+## First cleans the map node of any children, then creates a [TrenchDotMapParser], [TrenchDotGeometryGenerator] 
+## and [TrenchDotEntityAssembler] to parse and generate the map. Returns the [member build_report].
+func build() -> Dictionary:
+	return _report(_build(""))
+
+## Builds the .tdm map from [param text] instead of its file, e.g. unsaved edits sent by the TrenchDot editor.
+## The file path is still used to resolve prefabs.
+func build_from_text(text: String) -> Dictionary:
+	return _report(_build(text))
+
+func _report(report: TrenchDotBuildReport) -> Dictionary:
+	report.finish()
+	report.take_refused_paths()
+	report.warn()
+	build_report = report.to_dictionary()
+	if build_flags & BuildFlags.PRINT_REPORT:
+		report.print_report()
+	return build_report
+
+## The steps that follow the assembly of [param entities], shared by full builds and the entities a live session
+## rebuilds: the report's entity and target checks, probe volumes and, once the scene has baked lighting, light bake
+## modes.
+func finish_entities(entities: Array[TrenchDotData.EntityData], report: TrenchDotBuildReport) -> void:
+	report.check_entities(entities)
+	report.check_targets(entities, self)
+	TrenchDotProbes.fit_volumes(entities)
+	if get_node_or_null(TrenchDotLightmap.NODE_NAME) is LightmapGI:
+		TrenchDotLightmap.set_bake_modes(entities)
+
+func _build(text: String) -> TrenchDotBuildReport:
+	var time_elapsed: float = Time.get_ticks_msec()
+	var report := TrenchDotBuildReport.new(global_map_file if global_map_file != "" else local_map_file)
+	report.collect_refused_paths()
+	report.step("Clearing the map node")
+
+	if build_flags & BuildFlags.SHOW_PROFILE_INFO:
+		TrenchDotUtil.print_profile_info("Building...", _SIGNATURE)
+
+	clear_children()
+
+	var verify_err: Error = verify()
+	if verify_err != OK:
+		fail_build("Verification failed: %s. Aborting map build" % error_string(verify_err), true)
+		report.error = "verification failed: %s" % error_string(verify_err)
+		return report
+
+	var settings := get_map_settings()
+	if not settings:
+		fail_build("No map settings: set Map Settings or the %s project setting." % SETTING_DEFAULT_MAP_SETTINGS, true)
+		report.error = "no map settings"
+		return report
+	report.use_settings(settings)
+	# Map nodes used to store the default settings they were added with, which the project setting no longer changes.
+	var project_settings := str(ProjectSettings.get_setting(SETTING_DEFAULT_MAP_SETTINGS, ADDON_MAP_SETTINGS))
+	if map_settings and map_settings.resource_path == ADDON_MAP_SETTINGS and project_settings != ADDON_MAP_SETTINGS and ResourceLoader.exists(project_settings):
+		report.project_map_settings = project_settings
+	if map_settings:
+		remove_meta(UNITS_META)
+	else:
+		set_meta(UNITS_META, settings.inverse_scale_factor)
+
+	# Parse and collect map data
+	var parser := TrenchDotMapParser.new()
+	parser.use_baked_lighting = use_baked_lighting
+	parser.declare_step.connect(report.step)
+	if build_flags & BuildFlags.SHOW_PROFILE_INFO:
+		print("\nPARSER")
+		parser.declare_step.connect(TrenchDotUtil.print_profile_info.bind(parser._SIGNATURE))
+	var parse_data: TrenchDotData.ParseData
+	if text != "":
+		parse_data = parser.parse_tdm(text, settings, _map_file_internal)
+	else:
+		parse_data = parser.parse_map_data(_map_file_internal, settings)
+	
+	if parse_data.entities.is_empty():
+		report.error = "the map could not be read"
+		return report	# Already printed failure message in parser, just return here
+	
+	var entities: Array[TrenchDotData.EntityData] = parse_data.entities
+	var groups: Array[TrenchDotData.GroupData] = parse_data.groups
+	
+	# Free up some memory now that we have the data
+	parser = null
+	
+	# Retrieve geometry
+	var generator := TrenchDotGeometryGenerator.new(settings, hyperplane_size)
+	generator.size_overrides = parse_data.texture_sizes
+	generator.map_path = _map_file_internal
+	generator.declare_step.connect(report.step)
+	if build_flags & BuildFlags.SHOW_PROFILE_INFO:
+		print("\nGEOMETRY GENERATOR")
+		generator.declare_step.connect(TrenchDotUtil.print_profile_info.bind(generator._SIGNATURE))
+	
+	# Generate surface and shape data
+	var generate_error := generator.build(build_flags, entities)
+	if generate_error != OK:
+		fail_build("Geometry generation failed: %s" % error_string(generate_error))
+		report.error = "geometry generation failed: %s" % error_string(generate_error)
+		return report
+	report.check_textures(entities, generator.texture_materials, settings)
+
+	# Assemble entities and groups
+	var assembler := TrenchDotEntityAssembler.new(settings)
+	assembler.quiet_problems = true
+	assembler.declare_step.connect(report.step)
+	if build_flags & BuildFlags.SHOW_PROFILE_INFO:
+		print("\nENTITY ASSEMBLER")
+		assembler.declare_step.connect(TrenchDotUtil.print_profile_info.bind(assembler._SIGNATURE))
+	# The report warns once per missing model instead of once per prop.
+	TrenchDotProp.quiet_missing = true
+	assembler.build(self, entities, groups)
+	TrenchDotProp.quiet_missing = false
+	report.definition_problems.assign(assembler.problems.values())
+	finish_entities(entities, report)
+	# Lets a live session tell whether the scene still matches the map and the definitions it was built from.
+	if text != "" or Engine.is_editor_hint():
+		set_meta(TrenchDotBuild.SOURCE_HASH_META, text.hash() if text != "" else TrenchDotTdmFile.content_id(_map_file_internal))
+		set_meta(TrenchDotBuild.DEFINITIONS_META, TrenchDotBuild.definitions_id(settings))
+
+	report.step("Building terrains")
+	TrenchDotTerrain.build_all(self, parse_data.terrains, settings)
+	if not parse_data.terrain3d.is_empty():
+		report.step("Linking Terrain3D")
+	TrenchDotTerrain3D.build(self, parse_data.terrain3d, report)
+	report.step("Building scatter sets")
+	TrenchDotScatter.build_all(self, parse_data.scatters, settings, report)
+	report.step("Building the environment")
+	TrenchDotEnvironment.build(self, entities[0].properties)
+	# The chunk streamer goes in last, it groups everything built above.
+	report.step("Building the chunk streamer")
+	var streamer := TrenchDotStreamer.build(self, entities[0].properties, settings)
+	if streamer:
+		streamer.rebuild()
+	# After the streamer, which splits meshes into the pieces the lightmap has to know.
+	if not parse_data.lightmap.is_empty():
+		report.step("Applying the baked lighting")
+		TrenchDotLightmap.build(self, parse_data.lightmap, entities)
+	# Last, a VoxelGI bakes the finished scene around it.
+	TrenchDotProbes.bake_voxel_gi(self)
+
+	TrenchDotOverlay.notify_built(self)
+	report.finish()
+	report.count_vertices(self)
+
+	time_elapsed = Time.get_ticks_msec() - time_elapsed
+
+	if build_flags & BuildFlags.SHOW_PROFILE_INFO:
+		print("\nCompleted in %s seconds" % (time_elapsed / 1000.0))
+
+	if build_flags & BuildFlags.SHOW_PROFILE_INFO:
+		print("")
+		TrenchDotUtil.print_profile_info("Build complete", _SIGNATURE)
+	build_complete.emit()
+	_warm_up()
+	return report

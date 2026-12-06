@@ -1,0 +1,966 @@
+{
+  "format": "trenchdot-game",
+  "version": 1,
+  "name": "TrenchDot",
+  "units_per_meter": 32.0,
+  "textures": {
+    "base_dir": "res://textures",
+    "extensions": [
+      "png",
+      "jpg",
+      "jpeg",
+      "webp",
+      "tga",
+      "bmp"
+    ],
+    "material_dir": "",
+    "material_extension": "tres",
+    "fallback_size": 64
+  },
+  "tool_textures": {
+    "clip": "special/clip",
+    "skip": "special/skip",
+    "origin": "special/origin",
+    "sky": "special/sky"
+  },
+  "entities": [
+    {
+      "classname": "worldspawn",
+      "type": "solid",
+      "description": "Default static world geometry. Builds a StaticBody3D with a single MeshInstance3D and a single convex CollisionShape3D shape.",
+      "color": "#ccccccff",
+      "node_class": "StaticBody3D",
+      "group": "worldspawn",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "properties": [
+        {
+          "name": "_vertex_merge_distance",
+          "type": "float",
+          "default": "0.03125",
+          "description": "Adjustable value to snap vertices to on map build. This can reduce instances of seams between polygons."
+        },
+        {
+          "name": "_cull_interior_faces",
+          "type": "bool",
+          "default": "0",
+          "description": "If true, cull interior faces with matching vertices or faces that are flush within a larger face. Note: This has a performance impact that scales with how many brushes are in the brush entity."
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "default": "",
+          "description": "Map title"
+        },
+        {
+          "name": "sun_angles",
+          "type": "string",
+          "default": "-40 -45",
+          "description": "Sun pitch and yaw in degrees"
+        },
+        {
+          "name": "sun_color",
+          "type": "color",
+          "default": "255 245 224",
+          "description": "Sun color"
+        },
+        {
+          "name": "sun_energy",
+          "type": "float",
+          "default": "1.1",
+          "description": "Sun brightness"
+        },
+        {
+          "name": "sun_bake_mode",
+          "type": "choices",
+          "default": "auto",
+          "description": "How Bake Lighting treats the sun: baked with its shadow, only its bounced light, or left real time",
+          "options": [
+            [
+              "auto",
+              "auto"
+            ],
+            [
+              "baked",
+              "baked"
+            ],
+            [
+              "bounce only",
+              "bounce"
+            ],
+            [
+              "real time",
+              "realtime"
+            ]
+          ]
+        },
+        {
+          "name": "ambient_color",
+          "type": "color",
+          "default": "66 71 84",
+          "description": "Ambient light"
+        },
+        {
+          "name": "sky_top_color",
+          "type": "color",
+          "default": "82 128 199",
+          "description": "Sky zenith"
+        },
+        {
+          "name": "sky_horizon_color",
+          "type": "color",
+          "default": "184 204 224",
+          "description": "Sky horizon"
+        },
+        {
+          "name": "sky_ground_color",
+          "type": "color",
+          "default": "107 112 117",
+          "description": "Below the horizon"
+        },
+        {
+          "name": "sky_panorama",
+          "type": "resource",
+          "default": "",
+          "description": "A res:// panorama image Godot shows as the sky instead of the sky colors. Godot only, the editor and its bake keep using the sky colors"
+        },
+        {
+          "name": "fog_color",
+          "type": "color",
+          "default": "179 199 219",
+          "description": "Fog color"
+        },
+        {
+          "name": "fog_density",
+          "type": "float",
+          "default": "0.0",
+          "description": "Fog density per meter, 0 disables fog"
+        },
+        {
+          "name": "ambient_energy",
+          "type": "float",
+          "default": "1.0",
+          "description": "Ambient light brightness, low for night maps"
+        },
+        {
+          "name": "sky_energy",
+          "type": "float",
+          "default": "1.0",
+          "description": "Sky brightness, low for night maps"
+        },
+        {
+          "name": "glow_intensity",
+          "type": "float",
+          "default": "0.0",
+          "description": "Glow around bright lights and emissive materials, 0 disables it"
+        },
+        {
+          "name": "ssr",
+          "type": "bool",
+          "default": "0",
+          "description": "Screen space reflections in Godot, so glossy floors and wet streets mirror lights and signs"
+        },
+        {
+          "name": "environment",
+          "type": "choices",
+          "default": "1",
+          "description": "What Godot builds from these keys. A scene with its own WorldEnvironment or DirectionalLight3D keeps it",
+          "options": [
+            [
+              "environment and sun",
+              "1"
+            ],
+            [
+              "sun only",
+              "sun_only"
+            ],
+            [
+              "none",
+              "0"
+            ]
+          ]
+        },
+        {
+          "name": "_cull_void_faces",
+          "type": "bool",
+          "default": "0",
+          "description": "Set to 1 on a sealed map to drop the faces that only face the void outside it. A brush entity can set it to 0 to keep its own faces"
+        },
+        {
+          "name": "chunk_streaming",
+          "type": "bool",
+          "default": "0",
+          "description": "Group the built map into chunks and only draw the ones near the camera"
+        },
+        {
+          "name": "chunk_size",
+          "type": "float",
+          "default": "2048.0",
+          "description": "Size of a streaming chunk in map units"
+        },
+        {
+          "name": "load_radius",
+          "type": "float",
+          "default": "8192.0",
+          "description": "Distance from the camera a chunk stays drawn within, in map units"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "input_event",
+          "parameter": "camera, event, event_position, normal, shape_idx",
+          "type": "node, variant, vector3, vector3, int"
+        },
+        {
+          "name": "mouse_entered",
+          "parameter": ""
+        },
+        {
+          "name": "mouse_exited",
+          "parameter": ""
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "classname": "func_geo",
+      "type": "solid",
+      "description": "Static collidable geometry. Builds a StaticBody3D with a MeshInstance3D, a single concave CollisionShape3D, and an OccluderInstance3D.",
+      "color": "#ccccccff",
+      "node_class": "StaticBody3D",
+      "group": "func",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "properties": [
+        {
+          "name": "_phong",
+          "type": "choices",
+          "default": "0",
+          "description": "Phong shading",
+          "options": [
+            [
+              "Disabled",
+              "0"
+            ],
+            [
+              "Smooth shading",
+              "1"
+            ]
+          ]
+        },
+        {
+          "name": "_phong_angle",
+          "type": "float",
+          "default": "89.0",
+          "description": "Phong smoothing angle"
+        },
+        {
+          "name": "_vertex_merge_distance",
+          "type": "float",
+          "default": "0.03125",
+          "description": "Adjustable value to snap vertices to on map build. This can reduce instances of seams between polygons."
+        },
+        {
+          "name": "_cull_interior_faces",
+          "type": "bool",
+          "default": "0",
+          "description": "If true, cull interior faces with matching vertices or faces that are flush within a larger face. Note: This has a performance impact that scales with how many brushes are in the brush entity."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "input_event",
+          "parameter": "camera, event, event_position, normal, shape_idx",
+          "type": "node, variant, vector3, vector3, int"
+        },
+        {
+          "name": "mouse_entered",
+          "parameter": ""
+        },
+        {
+          "name": "mouse_exited",
+          "parameter": ""
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "classname": "func_detail",
+      "type": "solid",
+      "description": "Static collidable geometry. Builds a StaticBody3D with a MeshInstance3D and a single concave CollisionShape3D. Does not occlude other VisualInstance3D nodes.",
+      "color": "#ccccccff",
+      "node_class": "StaticBody3D",
+      "group": "func",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "properties": [
+        {
+          "name": "_phong",
+          "type": "choices",
+          "default": "0",
+          "description": "Phong shading",
+          "options": [
+            [
+              "Disabled",
+              "0"
+            ],
+            [
+              "Smooth shading",
+              "1"
+            ]
+          ]
+        },
+        {
+          "name": "_phong_angle",
+          "type": "float",
+          "default": "89.0",
+          "description": "Phong smoothing angle"
+        },
+        {
+          "name": "_vertex_merge_distance",
+          "type": "float",
+          "default": "0.03125",
+          "description": "Adjustable value to snap vertices to on map build. This can reduce instances of seams between polygons."
+        },
+        {
+          "name": "_cull_interior_faces",
+          "type": "bool",
+          "default": "0",
+          "description": "If true, cull interior faces with matching vertices or faces that are flush within a larger face. Note: This has a performance impact that scales with how many brushes are in the brush entity."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "input_event",
+          "parameter": "camera, event, event_position, normal, shape_idx",
+          "type": "node, variant, vector3, vector3, int"
+        },
+        {
+          "name": "mouse_entered",
+          "parameter": ""
+        },
+        {
+          "name": "mouse_exited",
+          "parameter": ""
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "classname": "func_detail_illusionary",
+      "type": "solid",
+      "description": "Static geometry with no collision. Builds a Node3D with a MeshInstance3D. Does not occlude other VisualInstance3D nodes.",
+      "color": "#ccccccff",
+      "node_class": "Node3D",
+      "group": "func",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "properties": [
+        {
+          "name": "_phong",
+          "type": "choices",
+          "default": "0",
+          "description": "Phong shading",
+          "options": [
+            [
+              "Disabled",
+              "0"
+            ],
+            [
+              "Smooth shading",
+              "1"
+            ]
+          ]
+        },
+        {
+          "name": "_phong_angle",
+          "type": "float",
+          "default": "89.0",
+          "description": "Phong smoothing angle"
+        },
+        {
+          "name": "_vertex_merge_distance",
+          "type": "float",
+          "default": "0.03125",
+          "description": "Adjustable value to snap vertices to on map build. This can reduce instances of seams between polygons."
+        },
+        {
+          "name": "_cull_interior_faces",
+          "type": "bool",
+          "default": "0",
+          "description": "If true, cull interior faces with matching vertices or faces that are flush within a larger face. Note: This has a performance impact that scales with how many brushes are in the brush entity."
+        }
+      ],
+      "outputs": [],
+      "inputs": []
+    },
+    {
+      "classname": "func_illusionary",
+      "type": "solid",
+      "description": "Static geometry with no collision. Builds a Node3D with a MeshInstance3D and an Occluder3D to aid in render culling of other VisualInstance3D nodes.",
+      "color": "#ccccccff",
+      "node_class": "Node3D",
+      "group": "func",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "properties": [
+        {
+          "name": "_phong",
+          "type": "choices",
+          "default": "0",
+          "description": "Phong shading",
+          "options": [
+            [
+              "Disabled",
+              "0"
+            ],
+            [
+              "Smooth shading",
+              "1"
+            ]
+          ]
+        },
+        {
+          "name": "_phong_angle",
+          "type": "float",
+          "default": "89.0",
+          "description": "Phong smoothing angle"
+        },
+        {
+          "name": "_vertex_merge_distance",
+          "type": "float",
+          "default": "0.03125",
+          "description": "Adjustable value to snap vertices to on map build. This can reduce instances of seams between polygons."
+        },
+        {
+          "name": "_cull_interior_faces",
+          "type": "bool",
+          "default": "0",
+          "description": "If true, cull interior faces with matching vertices or faces that are flush within a larger face. Note: This has a performance impact that scales with how many brushes are in the brush entity."
+        }
+      ],
+      "outputs": [],
+      "inputs": []
+    },
+    {
+      "classname": "info_player_start",
+      "type": "point",
+      "description": "Player spawn point",
+      "color": "#33ff33ff",
+      "node_class": "Marker3D",
+      "group": "info",
+      "size": [
+        [
+          -16.0,
+          0.0,
+          -16.0
+        ],
+        [
+          16.0,
+          56.0,
+          16.0
+        ]
+      ],
+      "properties": [],
+      "outputs": [],
+      "inputs": []
+    },
+    {
+      "classname": "light",
+      "type": "point",
+      "description": "Switchable omni light",
+      "color": "#ffe64dff",
+      "node_class": "OmniLight3D",
+      "group": "light",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "light_energy",
+          "type": "float",
+          "default": "1.0",
+          "description": "Brightness"
+        },
+        {
+          "name": "light_color",
+          "type": "color",
+          "default": "255 255 255",
+          "description": "Color"
+        },
+        {
+          "name": "omni_range",
+          "type": "float",
+          "default": "10.0",
+          "description": "Range in meters"
+        },
+        {
+          "name": "start_on",
+          "type": "bool",
+          "default": "1",
+          "description": "Starts switched on"
+        },
+        {
+          "name": "shadows",
+          "type": "bool",
+          "default": "0",
+          "description": "Casts shadows, costs more to render"
+        },
+        {
+          "name": "fixture",
+          "type": "target_destination",
+          "default": "",
+          "description": "Targetname of the lamp geometry (* for a prefix, @group for a node group) that follows the light: shown while on, hidden or dark while off"
+        },
+        {
+          "name": "fixture_off",
+          "type": "choices",
+          "default": "hide",
+          "description": "What a fixture does while the light is off",
+          "options": [
+            [
+              "hide",
+              "hide"
+            ],
+            [
+              "dark (emission off)",
+              "dark"
+            ]
+          ]
+        },
+        {
+          "name": "bake_mode",
+          "type": "choices",
+          "default": "auto",
+          "description": "How Bake Lighting treats the light. Auto bakes it unless a targetname or start_on 0 lets I/O switch it, bounce bakes only its bounced light and keeps the direct light real time",
+          "options": [
+            [
+              "auto",
+              "auto"
+            ],
+            [
+              "baked",
+              "baked"
+            ],
+            [
+              "bounce only",
+              "bounce"
+            ],
+            [
+              "real time",
+              "realtime"
+            ]
+          ]
+        },
+        {
+          "name": "light_size",
+          "type": "float",
+          "default": "0.0",
+          "description": "Radius in meters of the lamp for soft shadows. In the bake 0 uses its shadow softness"
+        },
+        {
+          "name": "omni_attenuation",
+          "type": "float",
+          "default": "1.0",
+          "description": "Falloff curve over the range, higher fades faster near the light"
+        },
+        {
+          "name": "light_indirect_energy",
+          "type": "float",
+          "default": "1.0",
+          "description": "Strength of the bounced light"
+        }
+      ],
+      "script": "res://addons/trenchdot/src/trenchdot/entities/td_light.gd",
+      "outputs": [
+        {
+          "name": "switched",
+          "parameter": "on",
+          "type": "bool"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "turn_on",
+          "parameter": ""
+        },
+        {
+          "name": "turn_off",
+          "parameter": ""
+        },
+        {
+          "name": "toggle",
+          "parameter": ""
+        }
+      ]
+    },
+    {
+      "classname": "light_spot",
+      "type": "point",
+      "description": "Switchable spot light",
+      "color": "#ffe64dff",
+      "node_class": "SpotLight3D",
+      "group": "light",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "light_energy",
+          "type": "float",
+          "default": "1.5",
+          "description": "Brightness"
+        },
+        {
+          "name": "light_color",
+          "type": "color",
+          "default": "255 255 255",
+          "description": "Color"
+        },
+        {
+          "name": "spot_range",
+          "type": "float",
+          "default": "15.0",
+          "description": "Range in meters"
+        },
+        {
+          "name": "spot_angle",
+          "type": "float",
+          "default": "35.0",
+          "description": "Cone half angle in degrees"
+        },
+        {
+          "name": "start_on",
+          "type": "bool",
+          "default": "1",
+          "description": "Starts switched on"
+        },
+        {
+          "name": "shadows",
+          "type": "bool",
+          "default": "0",
+          "description": "Casts shadows, costs more to render"
+        },
+        {
+          "name": "fixture",
+          "type": "target_destination",
+          "default": "",
+          "description": "Targetname of the lamp geometry (* for a prefix, @group for a node group) that follows the light: shown while on, hidden or dark while off"
+        },
+        {
+          "name": "fixture_off",
+          "type": "choices",
+          "default": "hide",
+          "description": "What a fixture does while the light is off",
+          "options": [
+            [
+              "hide",
+              "hide"
+            ],
+            [
+              "dark (emission off)",
+              "dark"
+            ]
+          ]
+        },
+        {
+          "name": "bake_mode",
+          "type": "choices",
+          "default": "auto",
+          "description": "How Bake Lighting treats the light. Auto bakes it unless a targetname or start_on 0 lets I/O switch it, bounce bakes only its bounced light and keeps the direct light real time",
+          "options": [
+            [
+              "auto",
+              "auto"
+            ],
+            [
+              "baked",
+              "baked"
+            ],
+            [
+              "bounce only",
+              "bounce"
+            ],
+            [
+              "real time",
+              "realtime"
+            ]
+          ]
+        },
+        {
+          "name": "light_size",
+          "type": "float",
+          "default": "0.0",
+          "description": "Radius in meters of the lamp for soft shadows. In the bake 0 uses its shadow softness"
+        },
+        {
+          "name": "spot_attenuation",
+          "type": "float",
+          "default": "1.0",
+          "description": "Falloff curve over the range, higher fades faster near the light"
+        },
+        {
+          "name": "spot_angle_attenuation",
+          "type": "float",
+          "default": "1.0",
+          "description": "Falloff curve toward the edge of the cone, higher gives a softer edge"
+        },
+        {
+          "name": "light_indirect_energy",
+          "type": "float",
+          "default": "1.0",
+          "description": "Strength of the bounced light"
+        }
+      ],
+      "script": "res://addons/trenchdot/src/trenchdot/entities/td_spot_light.gd",
+      "outputs": [
+        {
+          "name": "switched",
+          "parameter": "on",
+          "type": "bool"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "turn_on",
+          "parameter": ""
+        },
+        {
+          "name": "turn_off",
+          "parameter": ""
+        },
+        {
+          "name": "toggle",
+          "parameter": ""
+        }
+      ]
+    },
+    {
+      "classname": "light_probe",
+      "type": "point",
+      "description": "An extra light probe for Bake Lighting. Moving objects here pick up the baked bounce light, on top of the probes placed on a grid",
+      "color": "#ffd966ff",
+      "node_class": "LightmapProbe",
+      "group": "light",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "properties": [],
+      "outputs": [],
+      "inputs": []
+    },
+    {
+      "classname": "env_reflection_probe",
+      "type": "solid",
+      "description": "The brush becomes the box of a ReflectionProbe, which captures its surroundings for reflections inside it",
+      "color": "#80d4ffff",
+      "node_class": "ReflectionProbe",
+      "group": "env",
+      "properties": [
+        {
+          "name": "intensity",
+          "type": "float",
+          "default": "1.0",
+          "description": "Brightness of the reflections"
+        },
+        {
+          "name": "update",
+          "type": "choices",
+          "default": "once",
+          "description": "Capture once when the scene starts, or every frame for moving objects (costly)",
+          "options": [
+            [
+              "once",
+              "once"
+            ],
+            [
+              "always",
+              "always"
+            ]
+          ]
+        },
+        {
+          "name": "box_projection",
+          "type": "bool",
+          "default": "1",
+          "description": "Lines reflections up with the box walls, good for rooms"
+        },
+        {
+          "name": "interior",
+          "type": "bool",
+          "default": "0",
+          "description": "Leaves the sky out, for rooms without windows"
+        },
+        {
+          "name": "max_distance",
+          "type": "float",
+          "default": "0.0",
+          "description": "Meters the probe sees past its box, 0 for the box only"
+        }
+      ],
+      "script": "res://addons/trenchdot/src/trenchdot/entities/td_reflection_probe.gd",
+      "outputs": [],
+      "inputs": []
+    },
+    {
+      "classname": "env_voxel_gi",
+      "type": "solid",
+      "description": "The brush becomes the box of a VoxelGI, real time bounce light that follows moving lights and objects. It is baked in the Godot editor when the map is built",
+      "color": "#b3ff80ff",
+      "node_class": "VoxelGI",
+      "group": "env",
+      "properties": [
+        {
+          "name": "subdiv",
+          "type": "choices",
+          "default": "128",
+          "description": "Voxels along the longest side, more is sharper and slower",
+          "options": [
+            [
+              "64",
+              "64"
+            ],
+            [
+              "128",
+              "128"
+            ],
+            [
+              "256",
+              "256"
+            ],
+            [
+              "512",
+              "512"
+            ]
+          ]
+        },
+        {
+          "name": "energy",
+          "type": "float",
+          "default": "1.0",
+          "description": "Brightness of the bounce light"
+        },
+        {
+          "name": "bake_on_build",
+          "type": "bool",
+          "default": "1",
+          "description": "Bakes the volume in the Godot editor each time the map is built"
+        }
+      ],
+      "script": "res://addons/trenchdot/src/trenchdot/entities/td_voxel_gi.gd",
+      "outputs": [],
+      "inputs": [
+        {
+          "name": "bake_now",
+          "parameter": ""
+        }
+      ]
+    }
+  ],
+  "build": {
+    "map_settings": "res://addons/trenchdot/func_godot_default_map_settings.tres",
+    "entity_fgd": "res://addons/trenchdot/fgd/trenchdot_default_fgd.tres",
+    "classes": [
+      "env_reflection_probe",
+      "env_voxel_gi",
+      "func_detail",
+      "func_detail_illusionary",
+      "func_geo",
+      "func_illusionary",
+      "info_player_start",
+      "light",
+      "light_probe",
+      "light_spot",
+      "worldspawn"
+    ]
+  }
+}

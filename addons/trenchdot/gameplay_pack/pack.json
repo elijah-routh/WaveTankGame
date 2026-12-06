@@ -1,0 +1,4464 @@
+{
+  "format": "trenchdot-entity-pack",
+  "name": "Gameplay entities",
+  "entities": [
+    {
+      "classname": "info_teleport_destination",
+      "type": "point",
+      "description": "Where trigger_teleport sends bodies. Its yaw becomes their facing.",
+      "color": "#66ddffff",
+      "size": [
+        [
+          -16.0,
+          0.0,
+          -16.0
+        ],
+        [
+          16.0,
+          56.0,
+          16.0
+        ]
+      ],
+      "node_class": "Marker3D",
+      "group": "info",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name trigger_teleport refers to"
+        }
+      ]
+    },
+    {
+      "classname": "info_landmark",
+      "type": "point",
+      "description": "The shared point of a connector room between two streamed sections. Both maps hold an identical copy of the room with a landmark of the same name at the same spot, and TDSectionStreamer lines the next section up on it.",
+      "color": "#4de6ccff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_landmark.gd",
+      "group": "info",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "string",
+          "default": "",
+          "description": "Name, the same in both copies of the connector"
+        }
+      ]
+    },
+    {
+      "classname": "func_section_stream",
+      "type": "solid",
+      "description": "One half of a connector room between two streamed sections. While the player stands in it, TDSectionStreamer loads the section it names, swapping sections around the shared info_landmark. Give a connector two, one per side, meeting where neither end of the room can be seen.",
+      "color": "#4de6ccff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Area3D",
+      "script": "res://trenchdot/entities/scripts/td_section_stream.gd",
+      "group": "func",
+      "properties": [
+        {
+          "name": "section",
+          "type": "string",
+          "default": "",
+          "description": "The section on this side: its scene path, or a name found in the streamer's sections folder"
+        },
+        {
+          "name": "landmark",
+          "type": "string",
+          "default": "",
+          "description": "Name of the info_landmark in this connector"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ]
+    },
+    {
+      "classname": "path_corner",
+      "type": "point",
+      "description": "One stop of a func_train path. target names the next corner.",
+      "color": "#aaccffff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Marker3D",
+      "script": "res://trenchdot/entities/scripts/td_path_corner.gd",
+      "group": "path",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name of this corner"
+        },
+        {
+          "name": "target",
+          "type": "target_destination",
+          "default": "",
+          "description": "Next corner"
+        },
+        {
+          "name": "wait",
+          "type": "float",
+          "default": "0",
+          "description": "Seconds the train waits here"
+        },
+        {
+          "name": "speed",
+          "type": "float",
+          "default": "0",
+          "description": "New train speed in m/s from here on, 0 keeps it"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "reached",
+          "parameter": "train",
+          "type": "node",
+          "description": "A train arrived here"
+        }
+      ]
+    },
+    {
+      "classname": "prop_model",
+      "type": "point",
+      "description": "Model prop (.bbmodel, .glb, .gltf, .tscn) with optional collision",
+      "color": "#8cd973ff",
+      "size": [
+        [
+          -16.0,
+          0.0,
+          -16.0
+        ],
+        [
+          16.0,
+          32.0,
+          16.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://addons/trenchdot/src/trenchdot/runtime/trenchdot_prop.gd",
+      "group": "prop",
+      "properties": [
+        {
+          "name": "model",
+          "type": "resource",
+          "default": "",
+          "description": "res:// path of the model"
+        },
+        {
+          "name": "model_node",
+          "type": "string",
+          "default": "",
+          "description": "Name of one node in the model to use, placed at the origin, for files that hold several variants side by side"
+        },
+        {
+          "name": "scale",
+          "type": "float",
+          "default": "1.0",
+          "description": "Uniform scale"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape built from the model, unless the model brings its own. default uses the project setting trenchdot/collision/model_shape, convex unless changed. box is one box around the model, convex decomposition several hulls that follow concave models, trimesh follows every face",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the project default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the project default, none detects nothing"
+        }
+      ]
+    },
+    {
+      "classname": "func_door",
+      "type": "solid",
+      "description": "Sliding door. Moves by travel when opened, back when closed.",
+      "color": "#4db3ffff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "AnimatableBody3D",
+      "script": "res://trenchdot/entities/scripts/td_door.gd",
+      "group": "func",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name other entities use to open it"
+        },
+        {
+          "name": "travel",
+          "type": "vector3",
+          "default": "0 64 0",
+          "description": "Offset the door slides by, in map units"
+        },
+        {
+          "name": "speed",
+          "type": "float",
+          "default": "2.0",
+          "description": "Meters per second"
+        },
+        {
+          "name": "wait",
+          "type": "float",
+          "default": "-1",
+          "description": "Seconds before it closes again, -1 stays open"
+        },
+        {
+          "name": "locked",
+          "type": "bool",
+          "default": "0",
+          "description": "Ignores open and use until unlocked"
+        },
+        {
+          "name": "start_open",
+          "type": "bool",
+          "default": "0",
+          "description": "Starts in the open position"
+        },
+        {
+          "name": "interact",
+          "type": "bool",
+          "default": "1",
+          "description": "Opens when a player calls use() on it"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "opened"
+        },
+        {
+          "name": "closed"
+        },
+        {
+          "name": "started_opening"
+        },
+        {
+          "name": "started_closing"
+        },
+        {
+          "name": "locked_use",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "open"
+        },
+        {
+          "name": "close"
+        },
+        {
+          "name": "toggle"
+        },
+        {
+          "name": "lock"
+        },
+        {
+          "name": "unlock"
+        },
+        {
+          "name": "use",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "gizmos": [
+        {
+          "type": "travel",
+          "property": "travel"
+        }
+      ]
+    },
+    {
+      "classname": "func_door_rotating",
+      "type": "solid",
+      "description": "Door or gate swinging around a hinge. Drag the hinge handle in the viewport.",
+      "color": "#d99a4dff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "AnimatableBody3D",
+      "script": "res://trenchdot/entities/scripts/td_door_rotating.gd",
+      "group": "func",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name other entities use to open it"
+        },
+        {
+          "name": "hinge",
+          "type": "vector3",
+          "default": "0 0 0",
+          "description": "Hinge position relative to the door center, map units"
+        },
+        {
+          "name": "axis",
+          "type": "choices",
+          "default": "y",
+          "description": "Hinge axis",
+          "options": [
+            [
+              "vertical (y)",
+              "y"
+            ],
+            [
+              "x",
+              "x"
+            ],
+            [
+              "z",
+              "z"
+            ]
+          ]
+        },
+        {
+          "name": "open_angle",
+          "type": "float",
+          "default": "95",
+          "description": "Degrees to swing, negative swings the other way"
+        },
+        {
+          "name": "speed",
+          "type": "float",
+          "default": "120",
+          "description": "Degrees per second"
+        },
+        {
+          "name": "open_away",
+          "type": "bool",
+          "default": "1",
+          "description": "Swings away from whoever opens it"
+        },
+        {
+          "name": "wait",
+          "type": "float",
+          "default": "-1",
+          "description": "Seconds before it closes again, -1 stays open"
+        },
+        {
+          "name": "locked",
+          "type": "bool",
+          "default": "0",
+          "description": "Ignores open and use until unlocked"
+        },
+        {
+          "name": "start_open",
+          "type": "bool",
+          "default": "0",
+          "description": "Starts open"
+        },
+        {
+          "name": "interact",
+          "type": "bool",
+          "default": "1",
+          "description": "Opens when a player calls use() on it"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "opened"
+        },
+        {
+          "name": "closed"
+        },
+        {
+          "name": "started_opening"
+        },
+        {
+          "name": "started_closing"
+        },
+        {
+          "name": "locked_use",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "open",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "close"
+        },
+        {
+          "name": "toggle",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "lock"
+        },
+        {
+          "name": "unlock"
+        },
+        {
+          "name": "use",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "gizmos": [
+        {
+          "type": "hinge",
+          "property": "hinge",
+          "angle": "open_angle",
+          "axis": "axis"
+        }
+      ]
+    },
+    {
+      "classname": "func_gate",
+      "type": "solid",
+      "description": "Alias of func_door_rotating kept for older maps",
+      "color": "#d99a4dff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "AnimatableBody3D",
+      "script": "res://trenchdot/entities/scripts/td_door_rotating.gd",
+      "group": "func",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "hinge",
+          "type": "vector3",
+          "default": "0 0 0",
+          "description": "Hinge position relative to the leaf center, map units"
+        },
+        {
+          "name": "open_angle",
+          "type": "float",
+          "default": "100",
+          "description": "Degrees to swing"
+        },
+        {
+          "name": "speed",
+          "type": "float",
+          "default": "90",
+          "description": "Degrees per second"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "opened"
+        },
+        {
+          "name": "closed"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "open"
+        },
+        {
+          "name": "close"
+        },
+        {
+          "name": "toggle"
+        }
+      ],
+      "gizmos": [
+        {
+          "type": "hinge",
+          "property": "hinge",
+          "angle": "open_angle",
+          "axis": ""
+        }
+      ]
+    },
+    {
+      "classname": "func_platform",
+      "type": "solid",
+      "description": "Lift or moving platform travelling between its start and start + travel. Riders move with it.",
+      "color": "#66ccb3ff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "AnimatableBody3D",
+      "script": "res://trenchdot/entities/scripts/td_platform.gd",
+      "group": "func",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "travel",
+          "type": "vector3",
+          "default": "0 128 0",
+          "description": "Offset to the end position, map units"
+        },
+        {
+          "name": "speed",
+          "type": "float",
+          "default": "2.0",
+          "description": "Meters per second"
+        },
+        {
+          "name": "wait",
+          "type": "float",
+          "default": "1.0",
+          "description": "Seconds spent at each end"
+        },
+        {
+          "name": "mode",
+          "type": "choices",
+          "default": "0",
+          "description": "toggle moves on input, ping pong loops, once goes to the end",
+          "options": [
+            [
+              "toggle",
+              "0"
+            ],
+            [
+              "ping pong",
+              "1"
+            ],
+            [
+              "once",
+              "2"
+            ]
+          ]
+        },
+        {
+          "name": "start_active",
+          "type": "bool",
+          "default": "0",
+          "description": "Starts moving on map load"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "reached_end"
+        },
+        {
+          "name": "reached_start"
+        },
+        {
+          "name": "started"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "start"
+        },
+        {
+          "name": "stop"
+        },
+        {
+          "name": "toggle"
+        },
+        {
+          "name": "go_to_end"
+        },
+        {
+          "name": "go_to_start"
+        }
+      ],
+      "gizmos": [
+        {
+          "type": "travel",
+          "property": "travel"
+        }
+      ]
+    },
+    {
+      "classname": "func_train",
+      "type": "solid",
+      "description": "Moves along a chain of path_corner entities",
+      "color": "#80b3ffff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "AnimatableBody3D",
+      "script": "res://trenchdot/entities/scripts/td_train.gd",
+      "group": "func",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "target",
+          "type": "target_destination",
+          "default": "",
+          "description": "First path_corner"
+        },
+        {
+          "name": "speed",
+          "type": "float",
+          "default": "3.0",
+          "description": "Meters per second"
+        },
+        {
+          "name": "loop",
+          "type": "bool",
+          "default": "1",
+          "description": "Returns to the first corner after the last"
+        },
+        {
+          "name": "start_active",
+          "type": "bool",
+          "default": "1",
+          "description": "Starts moving on map load"
+        },
+        {
+          "name": "orient",
+          "type": "bool",
+          "default": "0",
+          "description": "Turns to face its direction of travel"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "arrived",
+          "parameter": "corner",
+          "type": "node"
+        },
+        {
+          "name": "finished"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "start"
+        },
+        {
+          "name": "stop"
+        },
+        {
+          "name": "toggle"
+        }
+      ]
+    },
+    {
+      "classname": "func_button",
+      "type": "solid",
+      "description": "Pressable button. Moves by travel while pressed and fires pressed.",
+      "color": "#ff8033ff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "AnimatableBody3D",
+      "script": "res://trenchdot/entities/scripts/td_button.gd",
+      "group": "func",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "travel",
+          "type": "vector3",
+          "default": "0 -2 0",
+          "description": "Press movement in map units"
+        },
+        {
+          "name": "wait",
+          "type": "float",
+          "default": "1.0",
+          "description": "Seconds before it pops out again, -1 stays pressed"
+        },
+        {
+          "name": "locked",
+          "type": "bool",
+          "default": "0",
+          "description": "Fires locked_use instead of pressed"
+        },
+        {
+          "name": "interact",
+          "type": "bool",
+          "default": "1",
+          "description": "Pressed when a player calls use() on it"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pressed",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "released"
+        },
+        {
+          "name": "locked_use",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "press",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "release"
+        },
+        {
+          "name": "lock"
+        },
+        {
+          "name": "unlock"
+        },
+        {
+          "name": "use",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "gizmos": [
+        {
+          "type": "travel",
+          "property": "travel"
+        }
+      ]
+    },
+    {
+      "classname": "trigger_area",
+      "type": "solid",
+      "description": "Plain Area3D volume firing body_entered and body_exited",
+      "color": "#e6991aff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Area3D",
+      "group": "trigger",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "body_entered",
+          "parameter": "body",
+          "type": "node"
+        },
+        {
+          "name": "body_exited",
+          "parameter": "body",
+          "type": "node"
+        }
+      ]
+    },
+    {
+      "classname": "trigger_once",
+      "type": "solid",
+      "description": "Fires triggered the first time a body of filter_group enters, then disables itself",
+      "color": "#e6991aff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Area3D",
+      "script": "res://trenchdot/entities/scripts/td_trigger.gd",
+      "group": "trigger",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "filter_group",
+          "type": "string",
+          "default": "player",
+          "description": "Only bodies in this group, empty accepts any body"
+        },
+        {
+          "name": "start_disabled",
+          "type": "bool",
+          "default": "0",
+          "description": "Needs an enable input first"
+        },
+        {
+          "name": "once",
+          "type": "bool",
+          "default": "1",
+          "description": "Disables itself after firing"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "triggered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "entered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "exited",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "enable"
+        },
+        {
+          "name": "disable"
+        },
+        {
+          "name": "toggle"
+        }
+      ]
+    },
+    {
+      "classname": "trigger_multiple",
+      "type": "solid",
+      "description": "Fires triggered every time a body of filter_group enters, at most once per cooldown",
+      "color": "#e6991aff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Area3D",
+      "script": "res://trenchdot/entities/scripts/td_trigger.gd",
+      "group": "trigger",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "filter_group",
+          "type": "string",
+          "default": "player",
+          "description": "Only bodies in this group, empty accepts any body"
+        },
+        {
+          "name": "cooldown",
+          "type": "float",
+          "default": "0.5",
+          "description": "Seconds before the same body fires it again"
+        },
+        {
+          "name": "start_disabled",
+          "type": "bool",
+          "default": "0",
+          "description": "Needs an enable input first"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "triggered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "entered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "exited",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "enable"
+        },
+        {
+          "name": "disable"
+        },
+        {
+          "name": "toggle"
+        }
+      ]
+    },
+    {
+      "classname": "trigger_call",
+      "type": "solid",
+      "description": "Calls a method in your game code (GDScript or C#) when a body enters. call_target is a node path like /root/Game, @group, a targetname or !activator.",
+      "color": "#f2c233ff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Area3D",
+      "script": "res://trenchdot/entities/scripts/td_trigger_call.gd",
+      "group": "trigger",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "filter_group",
+          "type": "string",
+          "default": "player",
+          "description": "Only bodies in this group, empty accepts any body"
+        },
+        {
+          "name": "call_target",
+          "type": "string",
+          "default": "!activator",
+          "description": "Node path (/root/Game), @group, targetname, !activator or !self"
+        },
+        {
+          "name": "method",
+          "type": "string",
+          "default": "",
+          "description": "Method to call, C# PascalCase names work too"
+        },
+        {
+          "name": "arguments",
+          "type": "string",
+          "default": "[]",
+          "description": "JSON array. $activator, $self and $position are replaced"
+        },
+        {
+          "name": "once",
+          "type": "bool",
+          "default": "0",
+          "description": "Only calls the first time"
+        },
+        {
+          "name": "cooldown",
+          "type": "float",
+          "default": "0.5",
+          "description": "Seconds before the same body calls again"
+        },
+        {
+          "name": "start_disabled",
+          "type": "bool",
+          "default": "0",
+          "description": "Needs an enable input first"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "called",
+          "parameter": "result",
+          "type": "variant"
+        },
+        {
+          "name": "triggered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "entered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "exited",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "trigger",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "enable"
+        },
+        {
+          "name": "disable"
+        },
+        {
+          "name": "toggle"
+        }
+      ]
+    },
+    {
+      "classname": "trigger_spawn_area",
+      "type": "solid",
+      "description": "Spawns scenes at random spots inside its volume, when a body of filter_group enters or on input",
+      "color": "#e64d4dff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Area3D",
+      "script": "res://trenchdot/entities/scripts/td_spawn_area.gd",
+      "group": "trigger",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "scene",
+          "type": "resource",
+          "default": "",
+          "description": "res:// scene to spawn (enemy, pickup, prop)"
+        },
+        {
+          "name": "count",
+          "type": "int",
+          "default": "3",
+          "description": "Instances per spawn"
+        },
+        {
+          "name": "max_alive",
+          "type": "int",
+          "default": "10",
+          "description": "Never more alive at once"
+        },
+        {
+          "name": "total",
+          "type": "int",
+          "default": "0",
+          "description": "Stops after this many, 0 is unlimited"
+        },
+        {
+          "name": "interval",
+          "type": "float",
+          "default": "0",
+          "description": "Seconds between spawns while active, 0 spawns only on events"
+        },
+        {
+          "name": "spawn_on_enter",
+          "type": "bool",
+          "default": "1",
+          "description": "Spawns when a body of filter_group enters"
+        },
+        {
+          "name": "filter_group",
+          "type": "string",
+          "default": "player",
+          "description": "Group that activates the area"
+        },
+        {
+          "name": "spawn_group",
+          "type": "string",
+          "default": "enemies",
+          "description": "Group added to spawned nodes"
+        },
+        {
+          "name": "snap_to_ground",
+          "type": "bool",
+          "default": "1",
+          "description": "Drops spawns onto the floor below"
+        },
+        {
+          "name": "cooldown",
+          "type": "float",
+          "default": "0.5",
+          "description": "Seconds before the same body fires it again"
+        },
+        {
+          "name": "start_disabled",
+          "type": "bool",
+          "default": "0",
+          "description": "Needs an enable input first"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "spawned",
+          "parameter": "node",
+          "type": "node"
+        },
+        {
+          "name": "all_dead"
+        },
+        {
+          "name": "exhausted"
+        },
+        {
+          "name": "triggered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "entered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "exited",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "spawn"
+        },
+        {
+          "name": "start"
+        },
+        {
+          "name": "stop"
+        },
+        {
+          "name": "toggle"
+        },
+        {
+          "name": "kill_all"
+        },
+        {
+          "name": "enable"
+        },
+        {
+          "name": "disable"
+        }
+      ]
+    },
+    {
+      "classname": "trigger_hurt",
+      "type": "solid",
+      "description": "Damages bodies inside by calling their damage method",
+      "color": "#ff3333ff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Area3D",
+      "script": "res://trenchdot/entities/scripts/td_hurt.gd",
+      "group": "trigger",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "damage",
+          "type": "float",
+          "default": "10",
+          "description": "Damage per second"
+        },
+        {
+          "name": "damage_method",
+          "type": "string",
+          "default": "take_damage",
+          "description": "Method called on the body with (amount, source)"
+        },
+        {
+          "name": "interval",
+          "type": "float",
+          "default": "0.5",
+          "description": "Seconds between damage ticks"
+        },
+        {
+          "name": "filter_group",
+          "type": "string",
+          "default": "",
+          "description": "Only bodies in this group, empty hurts any body"
+        },
+        {
+          "name": "start_disabled",
+          "type": "bool",
+          "default": "0",
+          "description": "Needs an enable input first"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "hurt",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "triggered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "entered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "exited",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "enable"
+        },
+        {
+          "name": "disable"
+        },
+        {
+          "name": "toggle"
+        }
+      ]
+    },
+    {
+      "classname": "trigger_teleport",
+      "type": "solid",
+      "description": "Moves bodies to its destination entity",
+      "color": "#66ddffff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Area3D",
+      "script": "res://trenchdot/entities/scripts/td_teleport.gd",
+      "group": "trigger",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "destination",
+          "type": "target_destination",
+          "default": "",
+          "description": "info_teleport_destination or any named entity"
+        },
+        {
+          "name": "filter_group",
+          "type": "string",
+          "default": "player",
+          "description": "Only bodies in this group"
+        },
+        {
+          "name": "keep_velocity",
+          "type": "bool",
+          "default": "0",
+          "description": "Keeps the body's velocity"
+        },
+        {
+          "name": "cooldown",
+          "type": "float",
+          "default": "0.5",
+          "description": "Seconds before the same body fires it again"
+        },
+        {
+          "name": "start_disabled",
+          "type": "bool",
+          "default": "0",
+          "description": "Needs an enable input first"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "teleported",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "triggered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "entered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "exited",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "enable"
+        },
+        {
+          "name": "disable"
+        },
+        {
+          "name": "toggle"
+        }
+      ]
+    },
+    {
+      "classname": "trigger_push",
+      "type": "solid",
+      "description": "Pushes bodies: jump pads, wind, conveyors",
+      "color": "#99e6ffff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Area3D",
+      "script": "res://trenchdot/entities/scripts/td_push.gd",
+      "group": "trigger",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "push",
+          "type": "vector3",
+          "default": "0 384 0",
+          "description": "Velocity in map units per second"
+        },
+        {
+          "name": "filter_group",
+          "type": "string",
+          "default": "",
+          "description": "Only bodies in this group"
+        },
+        {
+          "name": "once",
+          "type": "bool",
+          "default": "1",
+          "description": "One impulse on entering instead of a steady push"
+        },
+        {
+          "name": "start_disabled",
+          "type": "bool",
+          "default": "0",
+          "description": "Needs an enable input first"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default keeps the class shape, a convex hull per brush. box is one box around all brushes, convex decomposition builds a hull per brush, trimesh follows every face and only works on static bodies such as doors and lifts",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the class default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the class default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pushed",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "triggered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "entered",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "exited",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "enable"
+        },
+        {
+          "name": "disable"
+        },
+        {
+          "name": "toggle"
+        }
+      ],
+      "gizmos": [
+        {
+          "type": "travel",
+          "property": "push"
+        }
+      ]
+    },
+    {
+      "classname": "info_spawner",
+      "type": "point",
+      "description": "Spawns scenes (enemies, pickups) around itself on input or on a timer",
+      "color": "#e64d4dff",
+      "size": [
+        [
+          -16.0,
+          0.0,
+          -16.0
+        ],
+        [
+          16.0,
+          48.0,
+          16.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_spawner.gd",
+      "group": "info",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "scene",
+          "type": "resource",
+          "default": "",
+          "description": "res:// scene to spawn"
+        },
+        {
+          "name": "count",
+          "type": "int",
+          "default": "1",
+          "description": "Instances per spawn"
+        },
+        {
+          "name": "max_alive",
+          "type": "int",
+          "default": "5",
+          "description": "Never more alive at once"
+        },
+        {
+          "name": "total",
+          "type": "int",
+          "default": "0",
+          "description": "Stops after this many, 0 is unlimited"
+        },
+        {
+          "name": "interval",
+          "type": "float",
+          "default": "0",
+          "description": "Seconds between spawns while active, 0 spawns only on input"
+        },
+        {
+          "name": "radius",
+          "type": "float",
+          "default": "64",
+          "description": "Random spread around the spawner, map units"
+        },
+        {
+          "name": "start_active",
+          "type": "bool",
+          "default": "0",
+          "description": "Timer runs from map load"
+        },
+        {
+          "name": "spawn_on_ready",
+          "type": "bool",
+          "default": "0",
+          "description": "Spawns once when the map loads"
+        },
+        {
+          "name": "spawn_group",
+          "type": "string",
+          "default": "enemies",
+          "description": "Group added to spawned nodes"
+        },
+        {
+          "name": "snap_to_ground",
+          "type": "bool",
+          "default": "1",
+          "description": "Drops spawns onto the floor below"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "spawned",
+          "parameter": "node",
+          "type": "node"
+        },
+        {
+          "name": "all_dead"
+        },
+        {
+          "name": "exhausted"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "spawn"
+        },
+        {
+          "name": "start"
+        },
+        {
+          "name": "stop"
+        },
+        {
+          "name": "toggle"
+        },
+        {
+          "name": "kill_all"
+        }
+      ],
+      "gizmos": [
+        {
+          "type": "radius",
+          "property": "radius",
+          "scale": 1.0
+        }
+      ]
+    },
+    {
+      "classname": "logic_call",
+      "type": "point",
+      "description": "Calls a method in your game code (GDScript or C#) when its trigger input fires",
+      "color": "#f2c233ff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_logic_call.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "call_target",
+          "type": "string",
+          "default": "/root/Game",
+          "description": "Node path (/root/Game), @group, targetname, !activator or !self"
+        },
+        {
+          "name": "method",
+          "type": "string",
+          "default": "",
+          "description": "Method to call, C# PascalCase names work too"
+        },
+        {
+          "name": "arguments",
+          "type": "string",
+          "default": "[]",
+          "description": "JSON array. $activator, $self, $position and $parameter are replaced"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "called",
+          "parameter": "result",
+          "type": "variant"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "trigger",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "call_with",
+          "parameter": "parameter",
+          "type": "variant"
+        }
+      ]
+    },
+    {
+      "classname": "logic_relay",
+      "type": "point",
+      "description": "Forwards trigger to its outputs, can be disabled",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_relay.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "start_disabled",
+          "type": "bool",
+          "default": "0",
+          "description": "Ignores trigger until enabled"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "triggered",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "trigger",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "enable"
+        },
+        {
+          "name": "disable"
+        },
+        {
+          "name": "toggle"
+        }
+      ]
+    },
+    {
+      "classname": "logic_timer",
+      "type": "point",
+      "description": "Fires timer every interval, optionally randomized",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_timer.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "interval",
+          "type": "float",
+          "default": "1.0",
+          "description": "Seconds between firings"
+        },
+        {
+          "name": "random_min",
+          "type": "float",
+          "default": "0",
+          "description": "With random_max above it, picks a random interval in range"
+        },
+        {
+          "name": "random_max",
+          "type": "float",
+          "default": "0",
+          "description": "Upper end of the random interval"
+        },
+        {
+          "name": "start_on",
+          "type": "bool",
+          "default": "1",
+          "description": "Runs from map load"
+        },
+        {
+          "name": "once",
+          "type": "bool",
+          "default": "0",
+          "description": "Stops after firing once"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "timer"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "start"
+        },
+        {
+          "name": "stop"
+        },
+        {
+          "name": "toggle"
+        },
+        {
+          "name": "fire"
+        }
+      ]
+    },
+    {
+      "classname": "logic_counter",
+      "type": "point",
+      "description": "Counts inputs and fires when it reaches its limits",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_counter.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "min",
+          "type": "int",
+          "default": "0",
+          "description": "Lower limit"
+        },
+        {
+          "name": "max",
+          "type": "int",
+          "default": "3",
+          "description": "Upper limit"
+        },
+        {
+          "name": "start_value",
+          "type": "int",
+          "default": "0",
+          "description": "Initial value"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "hit_max"
+        },
+        {
+          "name": "hit_min"
+        },
+        {
+          "name": "changed",
+          "parameter": "value",
+          "type": "int"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "add",
+          "parameter": "amount",
+          "type": "int"
+        },
+        {
+          "name": "subtract",
+          "parameter": "amount",
+          "type": "int"
+        },
+        {
+          "name": "set_value",
+          "parameter": "value",
+          "type": "int"
+        },
+        {
+          "name": "reset"
+        }
+      ]
+    },
+    {
+      "classname": "logic_auto",
+      "type": "point",
+      "description": "Fires map_spawn once the map is loaded",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_auto.gd",
+      "group": "logic",
+      "properties": [],
+      "outputs": [
+        {
+          "name": "map_spawn"
+        }
+      ]
+    },
+    {
+      "classname": "logic_debug",
+      "type": "point",
+      "description": "Debug helper: prints inputs with their activator and shows a label in debug builds. trace_all logs every I/O event.",
+      "color": "#ff66ffff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_debug.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "default": "{name} received {parameter} from {activator}",
+          "description": "Printed text. {name}, {parameter}, {activator} and {time} are replaced"
+        },
+        {
+          "name": "show_label",
+          "type": "bool",
+          "default": "1",
+          "description": "Floating label in debug builds"
+        },
+        {
+          "name": "trace_all",
+          "type": "bool",
+          "default": "0",
+          "description": "Print every I/O event in the map"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "printed",
+          "parameter": "text",
+          "type": "string"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "write",
+          "parameter": "parameter",
+          "type": "variant"
+        },
+        {
+          "name": "show"
+        },
+        {
+          "name": "hide"
+        },
+        {
+          "name": "toggle"
+        }
+      ]
+    },
+    {
+      "classname": "logic_script",
+      "type": "point",
+      "description": "Runs an inline GDScript snippet when fired, for logic the built-in inputs cannot express. Its snippet can read and change data like a player's health. Author provided code, runs at the map's trust level.",
+      "color": "#ff5c8aff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_script.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "default": "",
+          "description": "GDScript body. In scope: this, activator, parameter, io (TrenchDotIO), tree (SceneTree). Example: activator.take_damage(25, this)"
+        },
+        {
+          "name": "expression",
+          "type": "string",
+          "default": "",
+          "description": "A single expression used when source is empty, same names in scope"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "ran",
+          "parameter": "result",
+          "type": "variant"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "run",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "run_with",
+          "parameter": "parameter",
+          "type": "variant"
+        }
+      ]
+    },
+    {
+      "classname": "logic_sequence",
+      "type": "point",
+      "description": "Cutscene timeline. On start it fires step_1 up to step_8 in order with a delay between them, so a scene can be scripted by wiring each step.",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_sequence.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "steps",
+          "type": "int",
+          "default": "3",
+          "description": "How many steps to fire, 1 to 8"
+        },
+        {
+          "name": "interval",
+          "type": "float",
+          "default": "1.0",
+          "description": "Seconds between steps without a time of their own"
+        },
+        {
+          "name": "times",
+          "type": "string",
+          "default": "",
+          "description": "Space separated per step delays, e.g. 0 1 0.5, overriding interval where present"
+        },
+        {
+          "name": "start_active",
+          "type": "bool",
+          "default": "0",
+          "description": "Runs from map load"
+        },
+        {
+          "name": "loop",
+          "type": "bool",
+          "default": "0",
+          "description": "Restarts after the last step"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "step_1"
+        },
+        {
+          "name": "step_2"
+        },
+        {
+          "name": "step_3"
+        },
+        {
+          "name": "step_4"
+        },
+        {
+          "name": "step_5"
+        },
+        {
+          "name": "step_6"
+        },
+        {
+          "name": "step_7"
+        },
+        {
+          "name": "step_8"
+        },
+        {
+          "name": "step",
+          "parameter": "index",
+          "type": "int"
+        },
+        {
+          "name": "finished"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "start"
+        },
+        {
+          "name": "stop"
+        },
+        {
+          "name": "reset"
+        }
+      ]
+    },
+    {
+      "classname": "logic_animate",
+      "type": "point",
+      "description": "Plays animations on the AnimationPlayer under a target entity, so I/O can drive animated doors, props or characters.",
+      "color": "#8a7cffff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_animate.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "target",
+          "type": "string",
+          "default": "!self",
+          "description": "Entity whose AnimationPlayer to play: targetname, !self, !activator, @group or a node path"
+        },
+        {
+          "name": "animation",
+          "type": "string",
+          "default": "",
+          "description": "Animation played when play has no name"
+        },
+        {
+          "name": "speed",
+          "type": "float",
+          "default": "1.0",
+          "description": "Playback speed scale"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "finished",
+          "parameter": "anim",
+          "type": "string"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "play",
+          "parameter": "name",
+          "type": "string"
+        },
+        {
+          "name": "stop"
+        },
+        {
+          "name": "queue",
+          "parameter": "name",
+          "type": "string"
+        },
+        {
+          "name": "seek",
+          "parameter": "time",
+          "type": "float"
+        }
+      ]
+    },
+    {
+      "classname": "game_text",
+      "type": "point",
+      "description": "Shows a line of text in the world and/or on the HUD.",
+      "color": "#66d9c2ff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_text.gd",
+      "group": "game",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "default": "",
+          "description": "Text to display"
+        },
+        {
+          "name": "place",
+          "type": "choices",
+          "default": "world",
+          "description": "Where to show it",
+          "options": [
+            [
+              "world",
+              "world"
+            ],
+            [
+              "hud",
+              "hud"
+            ],
+            [
+              "both",
+              "both"
+            ]
+          ]
+        },
+        {
+          "name": "start_visible",
+          "type": "bool",
+          "default": "0",
+          "description": "Visible from map load"
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "default": "0",
+          "description": "Seconds to stay up before hiding on its own, 0 stays until hide"
+        },
+        {
+          "name": "text_color",
+          "type": "color",
+          "default": "255 255 255",
+          "description": "Text color"
+        },
+        {
+          "name": "world_size",
+          "type": "float",
+          "default": "0.01",
+          "description": "World label size in meters per pixel"
+        },
+        {
+          "name": "billboard",
+          "type": "bool",
+          "default": "1",
+          "description": "Turns to face the camera and draws over walls. Off keeps the entity's angles and hides behind walls, for signs"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "shown"
+        },
+        {
+          "name": "hidden"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "show"
+        },
+        {
+          "name": "hide"
+        },
+        {
+          "name": "set_text",
+          "parameter": "text",
+          "type": "string"
+        },
+        {
+          "name": "flash",
+          "parameter": "seconds",
+          "type": "float"
+        }
+      ]
+    },
+    {
+      "classname": "env_explosion",
+      "type": "point",
+      "description": "On explode it pushes rigid bodies away and calls take_damage on nodes within radius, then spawns an optional effect.",
+      "color": "#ff7a33ff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_explosion.gd",
+      "group": "env",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "radius",
+          "type": "float",
+          "default": "256",
+          "description": "Blast radius in map units"
+        },
+        {
+          "name": "damage",
+          "type": "float",
+          "default": "50",
+          "description": "Damage at the center, falling off to the edge"
+        },
+        {
+          "name": "force",
+          "type": "float",
+          "default": "8",
+          "description": "Impulse at the center in meters per second, scaled by mass"
+        },
+        {
+          "name": "damage_method",
+          "type": "string",
+          "default": "take_damage",
+          "description": "Method called on bodies with (amount, source)"
+        },
+        {
+          "name": "effect_scene",
+          "type": "resource",
+          "default": "",
+          "description": "res:// scene spawned at the blast for particles or sound"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "exploded"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "explode",
+          "parameter": "activator",
+          "type": "node"
+        }
+      ],
+      "gizmos": [
+        {
+          "type": "radius",
+          "property": "radius",
+          "scale": 1.0
+        }
+      ]
+    },
+    {
+      "classname": "prop_physics",
+      "type": "point",
+      "description": "A throwable, breakable physics prop such as a crate or barrel. Damage, a hard impact or a smash breaks it, and an explosive prop blasts when broken.",
+      "color": "#b9803dff",
+      "size": [
+        [
+          -16.0,
+          0.0,
+          -16.0
+        ],
+        [
+          16.0,
+          32.0,
+          16.0
+        ]
+      ],
+      "node_class": "RigidBody3D",
+      "script": "res://trenchdot/entities/scripts/td_prop_physics.gd",
+      "group": "prop",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "model",
+          "type": "resource",
+          "default": "",
+          "description": "res:// scene for the visual, a box collision is built from size"
+        },
+        {
+          "name": "size",
+          "type": "vector3",
+          "default": "16 16 16",
+          "description": "Half extents of the box collision in map units"
+        },
+        {
+          "name": "mass",
+          "type": "float",
+          "default": "5.0",
+          "description": "Mass in kilograms"
+        },
+        {
+          "name": "health",
+          "type": "float",
+          "default": "30",
+          "description": "Damage it takes before breaking"
+        },
+        {
+          "name": "explosive",
+          "type": "bool",
+          "default": "0",
+          "description": "Fires a blast when it breaks"
+        },
+        {
+          "name": "explosion_radius",
+          "type": "float",
+          "default": "192",
+          "description": "Blast radius in map units when explosive"
+        },
+        {
+          "name": "explosion_damage",
+          "type": "float",
+          "default": "40",
+          "description": "Blast damage when explosive"
+        },
+        {
+          "name": "fuse",
+          "type": "float",
+          "default": "0.6",
+          "description": "Seconds an ignited prop burns before it breaks"
+        },
+        {
+          "name": "impact_speed",
+          "type": "float",
+          "default": "0",
+          "description": "Breaks when it hits something faster than this in m/s, 0 never breaks on impact"
+        },
+        {
+          "name": "debris_scene",
+          "type": "resource",
+          "default": "",
+          "description": "res:// scene spawned where it broke"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape. default and box build a box from size, convex hull and convex decomposition follow the model. A physics body cannot use trimesh, it builds convex hulls instead",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the project default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the project default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "damaged",
+          "parameter": "hp",
+          "type": "float"
+        },
+        {
+          "name": "broken"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "smash"
+        },
+        {
+          "name": "ignite",
+          "parameter": "activator",
+          "type": "node"
+        },
+        {
+          "name": "push",
+          "parameter": "direction",
+          "type": "vector3"
+        },
+        {
+          "name": "take_damage",
+          "parameter": "amount",
+          "type": "float"
+        }
+      ],
+      "gizmos": [
+        {
+          "type": "box",
+          "property": "size",
+          "half": true
+        }
+      ]
+    },
+    {
+      "classname": "npc_walker",
+      "type": "point",
+      "description": "A scripted actor that walks a chain of path_corner entities playing animations, for in game cutscenes.",
+      "color": "#ff4d6dff",
+      "size": [
+        [
+          -16.0,
+          0.0,
+          -16.0
+        ],
+        [
+          16.0,
+          64.0,
+          16.0
+        ]
+      ],
+      "node_class": "CharacterBody3D",
+      "script": "res://trenchdot/entities/scripts/td_npc.gd",
+      "group": "npc",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "model",
+          "type": "resource",
+          "default": "",
+          "description": "res:// scene giving the actor its mesh and AnimationPlayer"
+        },
+        {
+          "name": "target",
+          "type": "target_destination",
+          "default": "",
+          "description": "First path_corner to walk to"
+        },
+        {
+          "name": "speed",
+          "type": "float",
+          "default": "2.0",
+          "description": "Meters per second"
+        },
+        {
+          "name": "loop",
+          "type": "bool",
+          "default": "0",
+          "description": "Returns to the first corner after the last"
+        },
+        {
+          "name": "start_active",
+          "type": "bool",
+          "default": "0",
+          "description": "Walks from map load"
+        },
+        {
+          "name": "walk_anim",
+          "type": "string",
+          "default": "walk",
+          "description": "Animation played while walking"
+        },
+        {
+          "name": "idle_anim",
+          "type": "string",
+          "default": "idle",
+          "description": "Animation played while stopped"
+        },
+        {
+          "name": "face_travel",
+          "type": "bool",
+          "default": "1",
+          "description": "Turns to face its direction of travel"
+        },
+        {
+          "name": "collision",
+          "type": "choices",
+          "default": "default",
+          "description": "Collision shape built from the model. default uses the project setting trenchdot/collision/model_shape, convex unless changed. A character body cannot use trimesh, it builds convex hulls instead",
+          "options": [
+            [
+              "default",
+              "default"
+            ],
+            [
+              "none",
+              "none"
+            ],
+            [
+              "box",
+              "box"
+            ],
+            [
+              "convex hull",
+              "convex"
+            ],
+            [
+              "convex decomposition",
+              "decomposition"
+            ],
+            [
+              "trimesh",
+              "trimesh"
+            ]
+          ]
+        },
+        {
+          "name": "collision_layer",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body is on, as layer numbers such as 1, 3. Empty keeps the project default, none puts it on no layer"
+        },
+        {
+          "name": "collision_mask",
+          "type": "string",
+          "default": "",
+          "description": "Physics layers the body detects, as layer numbers such as 1, 3. Empty keeps the project default, none detects nothing"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "arrived",
+          "parameter": "corner",
+          "type": "node"
+        },
+        {
+          "name": "reached_goal"
+        },
+        {
+          "name": "finished"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "start"
+        },
+        {
+          "name": "stop"
+        },
+        {
+          "name": "walk_to",
+          "parameter": "corner",
+          "type": "string"
+        },
+        {
+          "name": "play_anim",
+          "parameter": "name",
+          "type": "string"
+        },
+        {
+          "name": "face",
+          "parameter": "target",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "classname": "env_sound",
+      "type": "point",
+      "description": "A positional sound played through I/O",
+      "color": "#66b3ffff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "AudioStreamPlayer3D",
+      "script": "res://trenchdot/entities/scripts/td_sound.gd",
+      "group": "env",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "sound",
+          "type": "resource",
+          "default": "",
+          "description": "res:// audio stream"
+        },
+        {
+          "name": "volume_db",
+          "type": "float",
+          "default": "0",
+          "description": "Volume in decibels"
+        },
+        {
+          "name": "max_distance",
+          "type": "float",
+          "default": "0",
+          "description": "Falloff distance in meters, 0 is unlimited"
+        },
+        {
+          "name": "autoplay_on",
+          "type": "bool",
+          "default": "0",
+          "description": "Plays from map load"
+        },
+        {
+          "name": "loop_sound",
+          "type": "bool",
+          "default": "0",
+          "description": "Replays when it finishes"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "finished"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "play"
+        },
+        {
+          "name": "stop"
+        },
+        {
+          "name": "toggle"
+        }
+      ]
+    },
+    {
+      "classname": "env_particles",
+      "type": "point",
+      "description": "A particle effect toggled through I/O: fire, smoke, sparks, rising puffs or rain",
+      "color": "#b366ffff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          24.0,
+          8.0
+        ]
+      ],
+      "node_class": "GPUParticles3D",
+      "script": "res://trenchdot/entities/scripts/td_particles.gd",
+      "group": "env",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "amount",
+          "type": "int",
+          "default": "32",
+          "description": "Particles alive at once"
+        },
+        {
+          "name": "lifetime",
+          "type": "float",
+          "default": "2.0",
+          "description": "Seconds each particle lives"
+        },
+        {
+          "name": "one_shot",
+          "type": "bool",
+          "default": "0",
+          "description": "Emits one burst instead of continuously"
+        },
+        {
+          "name": "start_emitting",
+          "type": "bool",
+          "default": "0",
+          "description": "Emits from map load"
+        },
+        {
+          "name": "effect",
+          "type": "choices",
+          "default": "rise",
+          "description": "Built in look: glowing puffs rising, a flame, smoke, falling sparks, or rain from a box above the entity",
+          "options": [
+            [
+              "rise",
+              "rise"
+            ],
+            [
+              "fire",
+              "fire"
+            ],
+            [
+              "smoke",
+              "smoke"
+            ],
+            [
+              "sparks",
+              "sparks"
+            ],
+            [
+              "rain",
+              "rain"
+            ]
+          ]
+        },
+        {
+          "name": "color",
+          "type": "color",
+          "default": "255 255 255",
+          "description": "Tints the effect, white keeps its own colors"
+        },
+        {
+          "name": "size",
+          "type": "float",
+          "default": "0",
+          "description": "Particle size in meters, a spark's or raindrop's length. 0 uses the effect's own"
+        },
+        {
+          "name": "blend",
+          "type": "choices",
+          "default": "auto",
+          "description": "How particles mix with what is behind: additive glow, or mixed like smoke. auto uses the effect's own",
+          "options": [
+            [
+              "auto",
+              "auto"
+            ],
+            [
+              "add",
+              "add"
+            ],
+            [
+              "mix",
+              "mix"
+            ]
+          ]
+        },
+        {
+          "name": "area",
+          "type": "string",
+          "default": "10 1 10",
+          "description": "Rain: width, height and depth in meters of the box the drops start in"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "finished"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "start"
+        },
+        {
+          "name": "stop"
+        },
+        {
+          "name": "toggle"
+        },
+        {
+          "name": "burst"
+        }
+      ]
+    },
+    {
+      "classname": "infodecal",
+      "type": "point",
+      "description": "Projected decal. Projects along its local -Y axis, TrenchDot aligns it to the surface it is dropped on.",
+      "color": "#e64de6ff",
+      "size": [
+        [
+          -8.0,
+          -8.0,
+          -8.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0
+        ]
+      ],
+      "node_class": "Decal",
+      "script": "res://addons/trenchdot/src/trenchdot/runtime/trenchdot_decal.gd",
+      "group": "infodecal",
+      "properties": [
+        {
+          "name": "material",
+          "type": "string",
+          "default": "",
+          "description": "Material to project, named like a face's (base/stain) or a res:// path. Its textures, color and texture_size are used"
+        },
+        {
+          "name": "texture",
+          "type": "resource",
+          "default": "",
+          "description": "res:// path of an albedo texture, used when material is empty"
+        },
+        {
+          "name": "normal_texture",
+          "type": "resource",
+          "default": "",
+          "description": "res:// path of a normal map. A material's own normal map replaces it"
+        },
+        {
+          "name": "size",
+          "type": "vector3",
+          "default": "64 32 64",
+          "description": "Width, depth and height in map units, depth being how far it reaches into the surface. Left at 64 32 64, a material's texture_size sets width and height"
+        },
+        {
+          "name": "modulate",
+          "type": "color",
+          "default": "255 255 255",
+          "description": "Tints the decal, white keeps its colors"
+        }
+      ]
+    },
+    {
+      "classname": "logic_branch",
+      "type": "point",
+      "description": "Stores a boolean and, on test, fires on_true or on_false, for conditional wiring",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_branch.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "start_value",
+          "type": "bool",
+          "default": "0",
+          "description": "Initial boolean value"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "on_true"
+        },
+        {
+          "name": "on_false"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "set_true"
+        },
+        {
+          "name": "set_false"
+        },
+        {
+          "name": "toggle"
+        },
+        {
+          "name": "test"
+        },
+        {
+          "name": "set_and_test",
+          "parameter": "value",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "classname": "math_calc",
+      "type": "point",
+      "description": "Applies a math operation to the number it receives and fires the result",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_calc.gd",
+      "group": "math",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "operation",
+          "type": "choices",
+          "default": "add",
+          "description": "What to do with the incoming number and the operand. modulo never gives a negative remainder",
+          "options": [
+            [
+              "add",
+              "add"
+            ],
+            [
+              "subtract",
+              "subtract"
+            ],
+            [
+              "multiply",
+              "multiply"
+            ],
+            [
+              "divide",
+              "divide"
+            ],
+            [
+              "modulo",
+              "modulo"
+            ],
+            [
+              "power",
+              "power"
+            ],
+            [
+              "min",
+              "min"
+            ],
+            [
+              "max",
+              "max"
+            ],
+            [
+              "abs",
+              "abs"
+            ],
+            [
+              "negate",
+              "negate"
+            ],
+            [
+              "round",
+              "round"
+            ],
+            [
+              "floor",
+              "floor"
+            ],
+            [
+              "ceil",
+              "ceil"
+            ]
+          ]
+        },
+        {
+          "name": "operand",
+          "type": "float",
+          "default": "1",
+          "description": "The second number. abs, negate, round, floor and ceil ignore it"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "parameter": "value",
+          "type": "variant",
+          "description": "The answer. Nothing fires for a division by zero"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "calculate",
+          "parameter": "value",
+          "type": "float",
+          "description": "Runs the operation on this number, 0 when there is none"
+        }
+      ]
+    },
+    {
+      "classname": "math_compare",
+      "type": "point",
+      "description": "Compares a stored number with another and fires on_less, on_equal or on_greater",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_compare.gd",
+      "group": "math",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "compare_value",
+          "type": "float",
+          "default": "0",
+          "description": "The number the stored value is compared with"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "on_less"
+        },
+        {
+          "name": "on_equal"
+        },
+        {
+          "name": "on_not_equal",
+          "description": "Fires with on_less and on_greater"
+        },
+        {
+          "name": "on_greater"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "set_value",
+          "parameter": "value",
+          "type": "variant",
+          "description": "Stores the value without comparing"
+        },
+        {
+          "name": "set_compare_value",
+          "parameter": "value",
+          "type": "variant",
+          "description": "Changes what it compares with"
+        },
+        {
+          "name": "compare",
+          "description": "Compares the stored value now"
+        },
+        {
+          "name": "set_and_compare",
+          "parameter": "value",
+          "type": "variant",
+          "description": "Stores the value, then compares"
+        }
+      ]
+    },
+    {
+      "classname": "math_value",
+      "type": "point",
+      "description": "Stores a number or text, like a score, and fires when it changes",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_value.gd",
+      "group": "math",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "start_value",
+          "type": "string",
+          "default": "0",
+          "description": "Number or text it starts with and reset returns to"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "parameter": "value",
+          "type": "variant",
+          "description": "Fires when get_value asks for it"
+        },
+        {
+          "name": "changed",
+          "parameter": "value",
+          "type": "variant",
+          "description": "Fires with the new value whenever it changes"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "set_value",
+          "parameter": "value",
+          "type": "variant"
+        },
+        {
+          "name": "add",
+          "parameter": "amount",
+          "type": "variant",
+          "description": "Adds to a number, appends to text. Adds 1 when there is no amount"
+        },
+        {
+          "name": "get_value",
+          "description": "Fires value with the stored value"
+        },
+        {
+          "name": "reset"
+        }
+      ]
+    },
+    {
+      "classname": "logic_gate",
+      "type": "point",
+      "description": "Combines two stored booleans with and, or, xor, nand, nor, xnor or not",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_gate.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "gate",
+          "type": "choices",
+          "default": "and",
+          "description": "How a and b are combined. not looks at a only",
+          "options": [
+            [
+              "and",
+              "and"
+            ],
+            [
+              "or",
+              "or"
+            ],
+            [
+              "xor",
+              "xor"
+            ],
+            [
+              "nand",
+              "nand"
+            ],
+            [
+              "nor",
+              "nor"
+            ],
+            [
+              "xnor",
+              "xnor"
+            ],
+            [
+              "not",
+              "not"
+            ]
+          ]
+        },
+        {
+          "name": "start_a",
+          "type": "bool",
+          "default": "0",
+          "description": "Initial value of a"
+        },
+        {
+          "name": "start_b",
+          "type": "bool",
+          "default": "0",
+          "description": "Initial value of b"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "on_true",
+          "description": "Fires when the result turns true, and on test"
+        },
+        {
+          "name": "on_false",
+          "description": "Fires when the result turns false, and on test"
+        },
+        {
+          "name": "changed",
+          "parameter": "on",
+          "type": "bool",
+          "description": "Fires with the new result when it flips"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "set_a",
+          "parameter": "value",
+          "type": "bool",
+          "description": "Sets a, true when there is no value"
+        },
+        {
+          "name": "set_b",
+          "parameter": "value",
+          "type": "bool",
+          "description": "Sets b, true when there is no value"
+        },
+        {
+          "name": "toggle_a"
+        },
+        {
+          "name": "toggle_b"
+        },
+        {
+          "name": "test",
+          "description": "Fires on_true or on_false for the current result"
+        }
+      ]
+    },
+    {
+      "classname": "logic_random",
+      "type": "point",
+      "description": "Picks one of several outputs at random, or succeeds with a chance",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_random.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "count",
+          "type": "int",
+          "default": "3",
+          "description": "How many outputs pick chooses from, 1 to 8"
+        },
+        {
+          "name": "no_repeat",
+          "type": "bool",
+          "default": "0",
+          "description": "Never picks the same output twice in a row"
+        },
+        {
+          "name": "chance",
+          "type": "float",
+          "default": "50",
+          "description": "Percent chance that roll fires on_success, 0 to 100"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out_1"
+        },
+        {
+          "name": "out_2"
+        },
+        {
+          "name": "out_3"
+        },
+        {
+          "name": "out_4"
+        },
+        {
+          "name": "out_5"
+        },
+        {
+          "name": "out_6"
+        },
+        {
+          "name": "out_7"
+        },
+        {
+          "name": "out_8"
+        },
+        {
+          "name": "picked",
+          "parameter": "index",
+          "type": "int",
+          "description": "Which output pick chose"
+        },
+        {
+          "name": "on_success"
+        },
+        {
+          "name": "on_fail"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "pick",
+          "description": "Fires one of out_1 to out_N"
+        },
+        {
+          "name": "roll",
+          "description": "Fires on_success or on_fail"
+        }
+      ]
+    },
+    {
+      "classname": "logic_case",
+      "type": "point",
+      "description": "Fires the output of the first case that matches the value it receives",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_case.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "case_1",
+          "type": "string",
+          "default": "",
+          "description": "Value that fires on_case_1, empty to skip it"
+        },
+        {
+          "name": "case_2",
+          "type": "string",
+          "default": "",
+          "description": "Value that fires on_case_2, empty to skip it"
+        },
+        {
+          "name": "case_3",
+          "type": "string",
+          "default": "",
+          "description": "Value that fires on_case_3, empty to skip it"
+        },
+        {
+          "name": "case_4",
+          "type": "string",
+          "default": "",
+          "description": "Value that fires on_case_4, empty to skip it"
+        },
+        {
+          "name": "case_5",
+          "type": "string",
+          "default": "",
+          "description": "Value that fires on_case_5, empty to skip it"
+        },
+        {
+          "name": "case_6",
+          "type": "string",
+          "default": "",
+          "description": "Value that fires on_case_6, empty to skip it"
+        },
+        {
+          "name": "case_7",
+          "type": "string",
+          "default": "",
+          "description": "Value that fires on_case_7, empty to skip it"
+        },
+        {
+          "name": "case_8",
+          "type": "string",
+          "default": "",
+          "description": "Value that fires on_case_8, empty to skip it"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "on_case_1"
+        },
+        {
+          "name": "on_case_2"
+        },
+        {
+          "name": "on_case_3"
+        },
+        {
+          "name": "on_case_4"
+        },
+        {
+          "name": "on_case_5"
+        },
+        {
+          "name": "on_case_6"
+        },
+        {
+          "name": "on_case_7"
+        },
+        {
+          "name": "on_case_8"
+        },
+        {
+          "name": "on_default",
+          "description": "Fires when no case matches"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "in_value",
+          "parameter": "value",
+          "type": "variant",
+          "description": "Numbers match by value, text must match exactly"
+        }
+      ]
+    },
+    {
+      "classname": "logic_flipflop",
+      "type": "point",
+      "description": "Alternates between on_a and on_b each time it is triggered",
+      "color": "#c0c0c0ff",
+      "size": [
+        [
+          -8.0,
+          0.0,
+          -8.0
+        ],
+        [
+          8.0,
+          16.0,
+          8.0
+        ]
+      ],
+      "node_class": "Node3D",
+      "script": "res://trenchdot/entities/scripts/td_flipflop.gd",
+      "group": "logic",
+      "properties": [
+        {
+          "name": "targetname",
+          "type": "target_source",
+          "default": "",
+          "description": "Name"
+        },
+        {
+          "name": "start_on",
+          "type": "bool",
+          "default": "0",
+          "description": "Starts on, so the first trigger fires on_b"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "on_a",
+          "description": "Fires when it turns on"
+        },
+        {
+          "name": "on_b",
+          "description": "Fires when it turns off"
+        },
+        {
+          "name": "changed",
+          "parameter": "on",
+          "type": "bool"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "trigger"
+        },
+        {
+          "name": "reset",
+          "description": "Back to the starting state without firing on_a or on_b"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,473 @@
+@icon("res://addons/trenchdot/icons/icon_godot_ranger.svg")
+class_name TrenchDotEntityAssembler extends RefCounted
+## Entity assembly class that is instantiated by a [TrenchDotMap] node.
+
+const _SIGNATURE: String = "[ENT]"
+
+# Namespacing
+const _GroupData	:= TrenchDotData.GroupData
+const _EntityData	:= TrenchDotData.EntityData
+
+# Class members
+## [TrenchDotMapSettings] provided by the [TrenchDotMap] during the build process.
+var map_settings: TrenchDotMapSettings = null
+## [enum TrenchDotMap.BuildFlags] that may affect the build process provided by the [TrenchDotMap].
+var build_flags: int = 0
+## Definitions that do not build what they describe, one [code]{classname, problem, error}[/code] per classname and
+## kind of problem. Each is pushed as it is found, unless [member quiet_problems] is set.
+var problems: Dictionary = {}
+## Set by a [TrenchDotMap] build, whose report pushes the [member problems] instead.
+var quiet_problems := false
+
+# Signals
+## Emitted when a step in the entity assembly process is completed. 
+## It is connected to [method TrenchDotUtil.print_profile_info] method if [member TrenchDotMap.build_flags] SHOW_PROFILE_INFO flag is set.
+signal declare_step(step: String)
+
+func _init(settings: TrenchDotMapSettings) -> void:
+	map_settings = settings
+
+## Attempts to retrieve a [Script] via class name, to allow for [GDScript] class instantiation.
+static func get_script_by_class_name(name_of_class: String) -> Script:
+	if ResourceLoader.exists(name_of_class, "Script"):
+		return load(name_of_class) as Script
+	for global_class in ProjectSettings.get_global_class_list():
+		var found_name_of_class : String = global_class["class"]
+		var found_path : String = global_class["path"]
+		if found_name_of_class == name_of_class:
+			return load(found_path) as Script
+	return null
+
+func _problem(classname: String, kind: String, problem: String, error := false) -> void:
+	var key := classname + ":" + kind
+	if problems.has(key):
+		return
+	problems[key] = { "classname": classname, "problem": problem, "error": error }
+	if quiet_problems:
+		return
+	if error:
+		push_error("[TrenchDot] " + problem)
+	else:
+		push_warning("[TrenchDot] " + problem)
+
+## A new node of [param definition]'s Node Class, null when neither Godot nor a script class knows that name.
+static func _node_of_class(definition: TrenchDotFGDEntityClass) -> Node:
+	if ClassDB.class_exists(definition.node_class):
+		return ClassDB.instantiate(definition.node_class)
+	var script: Script = get_script_by_class_name(definition.node_class)
+	return script.new() if script is Script else null
+
+## The node an entity without a Node Class builds as: the engine class [param script] extends when that is a
+## [Node3D], so a script extending a body gets one and can be assigned, else a [Node3D].
+static func _script_base_node(script: Script) -> Node:
+	var base := script.get_instance_base_type() if script else &""
+	if base != &"" and ClassDB.can_instantiate(base) and ClassDB.is_parent_class(base, &"Node3D"):
+		return ClassDB.instantiate(base)
+	return Node3D.new()
+
+## Records that [param definition]'s Node Class does not resolve and returns the node the entity builds as instead.
+func _unresolved_node_class(definition: TrenchDotFGDEntityClass, error: bool) -> Node:
+	var node := _script_base_node(definition.script_class)
+	var problem := "%s: Node Class %s not found, building it as a %s" % [definition.classname, definition.node_class, node.get_class()]
+	if definition.meta_properties.get("csharp", false):
+		problem += ". C# entities need the .NET build of Godot, a built C# project and [GlobalClass] on the class"
+	_problem(definition.classname, "node_class", problem, error)
+	return node
+
+## Generates a [Node3D] for a group's [SceneTree] representation and links the new [Node3D] to that group.
+func generate_group_node(group_data: _GroupData) -> Node3D:
+	var group_node := Node3D.new()
+	group_node.name = group_data.name
+	group_data.node = group_node
+	return group_node
+
+func name_node(node:Node, node_name:String):
+	if node_name.begins_with("%"):
+		node_name = node_name.trim_prefix("%")
+		node.name = node_name
+		node.unique_name_in_owner = true
+	else:
+		node.name = node_name
+
+
+## Generates and assembles a new [Node] based upon processed [TrenchDotData.EntityData]. Depending upon provided data, 
+## additional [MeshInstance3D], [CollisionShape3D], and [OccluderInstance3D] nodes may also be generated.
+func generate_solid_entity_node(node: Node, node_name: String, data: _EntityData, definition: TrenchDotFGDSolidClass) -> Node:
+	if definition.spawn_type == TrenchDotFGDSolidClass.SpawnType.MERGE_WORLDSPAWN:
+		return null
+	
+	if definition.node_class != "":
+		node = _node_of_class(definition)
+		if not node:
+			node = _unresolved_node_class(definition, true)
+	else:
+		node = _script_base_node(definition.script_class)
+		# Brushes that would collide need a body, and a script extending Node3D fits on one.
+		if node.get_class() == "Node3D" and data.shapes.size():
+			node.free()
+			node = StaticBody3D.new()
+
+	name_node(node,node_name)
+	node_name = node_name.trim_suffix(definition.classname).trim_suffix("_")
+	var properties: Dictionary[String, Variant] = data.properties
+	
+	# Mesh Instance generation
+	if data.mesh:
+		var mesh_instance := MeshInstance3D.new()
+		mesh_instance.name = node_name + "_mesh_instance"
+		mesh_instance.mesh = data.mesh
+		mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		if definition.global_illumination_mode:
+			mesh_instance.gi_mode = definition.global_illumination_mode
+		mesh_instance.cast_shadow = definition.shadow_casting_setting
+		mesh_instance.layers = definition.render_layers
+		if data.baked:
+			mesh_instance.set_meta(TrenchDotLightmap.BAKED_META, true)
+		node.add_child(mesh_instance)
+		data.mesh_instance = mesh_instance
+
+		# NOTE: Currently occuring in EntityAssembler until the appropriate method in GeometryGenerator is resolved
+		# For now, smooth entire mesh, then unwrap for lightmap if needed
+		if not (build_flags & TrenchDotMap.BuildFlags.DISABLE_SMOOTHING) and data.is_smooth_shaded(map_settings.entity_smoothing_property):
+			mesh_instance.mesh = TrenchDotUtil.smooth_mesh_by_angle(data.mesh, data.get_smoothing_angle(map_settings.entity_smoothing_angle_property))
+
+			if not data.baked and data.is_gi_enabled() and (build_flags & TrenchDotMap.BuildFlags.UNWRAP_UV2):
+				mesh_instance.mesh.lightmap_unwrap(
+					Transform3D.IDENTITY,
+					map_settings.uv_unwrap_texel_size * map_settings.scale_factor
+				)
+
+	# Occluder generation, from the visual mesh and the faces textured with an occluder tool texture.
+	if definition.build_occlusion and (data.mesh or not data.occluder_faces.is_empty()):
+		var verts: PackedVector3Array = []
+		var indices: PackedInt32Array = []
+		var index: int = 0
+		for surf_idx in range(data.mesh.get_surface_count() if data.mesh else 0):
+			var vert_count: int = verts.size()
+			var surf_array: Array = data.mesh.surface_get_arrays(surf_idx)
+			verts.append_array(surf_array[Mesh.ARRAY_VERTEX])
+			indices.resize(indices.size() + surf_array[Mesh.ARRAY_INDEX].size())
+			for new_index in surf_array[Mesh.ARRAY_INDEX]:
+				indices[index] = (new_index + vert_count)
+				index += 1
+		for i in data.occluder_faces.size():
+			indices.append(verts.size())
+			verts.append(data.occluder_faces[i])
+
+		var occluder := ArrayOccluder3D.new()
+		occluder.set_arrays(verts, indices)
+		var occluder_instance := OccluderInstance3D.new()
+		occluder_instance.name = node_name + "_occluder_instance"
+		occluder_instance.occluder = occluder
+		node.add_child(occluder_instance)
+		data.occluder_instance = occluder_instance
+
+	# Collision generation
+	if data.shapes.size() and node is CollisionObject3D:
+		var layer := TrenchDotCollision.layers(properties.get("collision_layer", ""))
+		var mask := TrenchDotCollision.layers(properties.get("collision_mask", ""))
+		node.collision_layer = layer if layer >= 0 else definition.collision_layer
+		node.collision_mask = mask if mask >= 0 else definition.collision_mask
+		# 1 is the class default, a class that picked its own mask keeps it.
+		if mask < 0 and node is Area3D and definition.collision_mask == 1:
+			node.collision_mask = map_settings.trigger_collision_mask
+		if data.collision_mode() == "trimesh" and not data.is_collision_concave():
+			_problem(definition.classname, "collision", "%s is no static body, so its trimesh collision builds convex hulls instead" % definition.classname)
+		node.collision_priority = definition.collision_priority
+		
+		var shape_to_face_array : Array[PackedInt32Array] = []
+		if data.mesh_metadata.has('shape_to_face_array'):
+			shape_to_face_array = data.mesh_metadata['shape_to_face_array']
+			data.mesh_metadata.erase('shape_to_face_array')
+		
+		# Generate CollisionShape3D nodes and apply shapes
+		var face_index_metadata : Dictionary[String, PackedInt32Array] = {}
+		for i in data.shapes.size():
+			var shape := data.shapes[i]
+			var collision_shape := CollisionShape3D.new()
+			if data.is_collision_concave():
+				collision_shape.name = node_name + "_collision_shape"
+			else:
+				collision_shape.name = node_name + "_brush_%s_collision_shape" % i
+			collision_shape.shape = shape
+			collision_shape.shape.margin = definition.collision_shape_margin
+			collision_shape.owner = node.owner
+			node.add_child(collision_shape)
+			data.collision_shapes.append(collision_shape)
+			if shape_to_face_array.size() > i:
+				face_index_metadata[collision_shape.name] = shape_to_face_array[i]
+		
+		if definition.add_collision_shape_to_face_indices_metadata:
+			data.mesh_metadata['collision_shape_to_face_indices_map'] = face_index_metadata
+	elif data.shapes.size() and (definition.node_class == "" or node.get_class() == "Node3D") and not problems.has(definition.classname + ":node_class"):
+		_problem(definition.classname, "collision", "%s builds as a %s, so its brushes have no collision. Set Node Class to StaticBody3D, AnimatableBody3D or Area3D" % [definition.classname, node.get_class()])
+
+	if "position" in node:
+		if node.position is Vector3:
+			node.position = TrenchDotUtil.id_to_opengl(data.origin)
+		elif node.position is Vector2:
+			node.position = Vector2(data.origin.z, -data.origin.y) * map_settings.inverse_scale_factor
+	
+	if not data.mesh_metadata.is_empty():
+		node.set_meta("func_godot_mesh_data", data.mesh_metadata)
+	
+	return node
+
+## Generates and assembles a new [Node] or [PackedScene] based upon processed [TrenchDotData.EntityData].
+func generate_point_entity_node(node: Node, node_name: String, properties: Dictionary, definition: TrenchDotFGDPointClass) -> Node:
+	var classname: String = properties["classname"]
+	
+	if definition.scene_file:
+		var flag: PackedScene.GenEditState = PackedScene.GEN_EDIT_STATE_DISABLED
+		if Engine.is_editor_hint():
+			flag = PackedScene.GEN_EDIT_STATE_INSTANCE
+		node = definition.scene_file.instantiate(flag)
+	elif definition.node_class != "":
+		node = _node_of_class(definition)
+		if not node:
+			node = _unresolved_node_class(definition, false)
+	if not node:
+		node = _script_base_node(definition.script_class)
+	
+	name_node(node,node_name)
+	
+	if "rotation_degrees" in node and definition.apply_rotation_on_map_build:
+		var angles := Vector3.ZERO
+		if "angles" in properties or "mangle" in properties:
+			var key := "angles" if "angles" in properties else "mangle"
+			var angles_raw = properties[key]
+			if angles_raw is String:
+				angles_raw = angles_raw.split_floats(' ')
+				if angles_raw.size() < 3:
+					push_error("Invalid vector format for \"" + key + "\" in entity \"" + classname + "\"")
+					angles_raw = null
+			if angles_raw:
+				angles = Vector3(-angles_raw[0], angles_raw[1], -angles_raw[2])
+				if key == "mangle":
+					if definition.classname.begins_with("light"):
+						angles = Vector3(angles_raw[1], angles_raw[0], -angles_raw[2])
+					elif definition.classname == "info_intermission":
+						angles = Vector3(angles_raw[0], angles_raw[1], -angles_raw[2])
+		elif "angle" in properties:
+			var angle = properties["angle"]
+			if not angle is float:
+				angle = float(angle)
+			if is_equal_approx(angle, -1):
+				angles.x = 90
+			elif is_equal_approx(angle, -2):
+				angles.x = -90
+			else:
+				angles.y += angle
+		angles.y += 180
+		node.rotation_degrees = angles
+	
+	if "scale" in node and definition.apply_scale_on_map_build:
+		if "scale" in properties:
+			var scale_prop: Variant = properties["scale"]
+			if typeof(scale_prop) == TYPE_STRING:
+				var scale_arr: PackedStringArray = (scale_prop as String).split(" ")
+				match scale_arr.size():
+					1: scale_prop = scale_arr[0].to_float()
+					3: scale_prop = Vector3(scale_arr[1].to_float(), scale_arr[2].to_float(), scale_arr[0].to_float())
+					2: scale_prop = Vector2(scale_arr[0].to_float(), scale_arr[0].to_float())
+			if typeof(scale_prop) == TYPE_FLOAT or typeof(scale_prop) == TYPE_INT:
+				node.scale *= scale_prop as float
+			elif node.scale is Vector3:
+				if typeof(scale_prop) == TYPE_VECTOR3 or typeof(scale_prop) == TYPE_VECTOR3I:
+					node.scale *= scale_prop as Vector3
+			elif node.scale is Vector2:
+				if typeof(scale_prop) == TYPE_VECTOR2 or typeof(scale_prop) == TYPE_VECTOR2I:
+					node.scale *= scale_prop as Vector2
+	
+	if "origin" in properties:
+		var origin_vec: Vector3 = Vector3.ZERO
+		var origin_prop = properties['origin']
+		if origin_prop is Vector3:
+			origin_vec = Vector3(origin_prop.y, origin_prop.z, origin_prop.x)
+		elif origin_prop is String:
+			var origin_comps: PackedFloat64Array = properties['origin'].split_floats(' ')
+			if origin_comps.size() > 2:
+				origin_vec = Vector3(origin_comps[1], origin_comps[2], origin_comps[0])
+			else:
+				push_error("Invalid vector format for \"origin\" in " + node_name)
+		else:
+			push_error("Invalid vector format for \"origin\" in " + node_name)
+		
+		if "position" in node:
+			if node.position is Vector3:
+				node.position = origin_vec * map_settings.scale_factor
+			elif node.position is Vector2:
+				node.position = Vector2(origin_vec.z, -origin_vec.y)
+	
+	return node
+
+## Converts the [String] values of the entity data's [code]properties[/code] [Dictionary] to various [Variant] formats 
+## based upon the [TrenchDotFGDEntity]'s class properties, then attempts to send those properties to a [code]func_godot_properties[/code] [Dictionary] 
+## and an [code]_func_godot_apply_properties(properties: Dictionary)[/code] method on the node. A deferred call to [code]_func_godot_build_complete()[/code] is also made.
+func apply_entity_properties(node: Node, data: _EntityData) -> void:
+	var properties: Dictionary[String, Variant] = data.properties
+	
+	if data.definition:
+		var def := data.definition
+		if def.auto_apply_to_matching_node_properties:
+			for property in properties:
+				if property == 'scale' and def is TrenchDotFGDPointClass and def.apply_scale_on_map_build:
+					# scale has already been applied
+					continue
+				if property in node:
+					if typeof(node.get(property)) == typeof(properties[property]):
+						node.set(property, properties[property])
+					elif typeof(properties[property]) == TYPE_STRING:
+						match typeof(node.get(property)):
+							TYPE_STRING, TYPE_STRING_NAME:
+								node.set(property, properties[property])
+							TYPE_NODE_PATH:
+								node.set(property, NodePath(properties[property]))
+							_:
+								push_error("Entity %s property \'%s\' type mismatch with matching generated node property." % [node.name, property])
+					else:
+						push_error("Entity %s property \'%s\' type mismatch with matching generated node property." % [node.name, property])
+	
+	if "func_godot_properties" in node:
+		node.func_godot_properties = properties
+	
+	if data.definition.add_properties_to_metadata:
+		node.set_meta("func_godot_properties", properties)
+
+	# Note: the editor runs a script without @tool as a placeholder, which refuses calls with an error.
+	var script := node.get_script() as Script
+	var placeholder := Engine.is_editor_hint() and script != null and not script.is_tool()
+	if node.has_method("_func_godot_apply_properties"):
+		if placeholder:
+			_problem(str(properties.get("classname", "")), "tool", "%s: %s has no @tool, so its _func_godot_apply_properties does not run in the editor and the built scene misses what it sets from the map. Add @tool to the script" % [properties.get("classname", ""), script.resource_path])
+		else:
+			node.call("_func_godot_apply_properties", properties)
+	elif data.definition and data.definition.meta_properties.get("csharp", false):
+		# C# entities get snake_case map properties on their PascalCase members.
+		TrenchDotCSharp.apply_properties(node, properties)
+	
+	if node.has_method("_func_godot_build_complete") and not placeholder:
+		node.call_deferred("_func_godot_build_complete")
+
+## Generate a [Node] from [TrenchDotData.EntityData]. The returned node value can be [code]null[/code], 
+## in the case of [TrenchDotFGDSolidClass] entities with no [TrenchDotData.BrushData] entries.
+func generate_entity_node(entity_data: _EntityData, entity_index: int) -> Node:
+	var node: Node = null
+	var node_name: String = "entity_%s" % entity_index
+	var properties: Dictionary[String, Variant] = entity_data.properties
+	var entity_def: TrenchDotFGDEntityClass = entity_data.definition
+	
+	if "classname" in entity_data.properties:
+		var classname: String = properties["classname"]
+	
+	node_name += "_" + properties["classname"]
+	
+	var name_prop: String
+	if entity_def.name_property in properties:
+		name_prop = str(properties[entity_def.name_property])
+	elif map_settings.entity_name_property in properties:
+		name_prop = str(properties[map_settings.entity_name_property])
+	if not name_prop.is_empty():
+		if name_prop.begins_with("%"):
+			node_name = name_prop
+		else:
+			node_name = "entity_" + name_prop
+	
+	var classname := str(properties.get("classname", ""))
+	if entity_def is TrenchDotFGDSolidClass:
+		if entity_data.brushes.is_empty() and entity_def.spawn_type == TrenchDotFGDSolidClass.SpawnType.ENTITY:
+			_problem(classname, "brushes", "%s is a brush entity without brushes, so it builds no mesh and no collision. Give it brushes or make its definition a TrenchDotFGDPointClass" % classname)
+		node = generate_solid_entity_node(node, node_name, entity_data, entity_def)
+	elif entity_def is TrenchDotFGDPointClass:
+		if not entity_data.brushes.is_empty():
+			_problem(classname, "brushes", "%s is a point entity, so its brushes are dropped. Make its definition a TrenchDotFGDSolidClass" % classname)
+		node = generate_point_entity_node(node, node_name, properties, entity_def)
+	
+	if node:
+		if entity_def.script_class:
+			node.set_script(entity_def.script_class)
+		
+		var node_groups: Array[String] = map_settings.entity_node_groups.duplicate()
+		node_groups.append_array(entity_def.node_groups)
+		for node_group in node_groups:
+			if node_group.is_empty():
+				continue
+			node.add_to_group(node_group, true)
+	
+	return node
+
+## Main entity assembly process called by [TrenchDotMap]. Generates and sorts group nodes in the [SceneTree] first, 
+## then generates and assembles [Node]s based upon the provided [TrenchDotData.EntityData] and adds them to the [SceneTree].
+func build(map_node: TrenchDotMap, entities: Array[_EntityData], groups: Array[_GroupData]) -> void:
+	var scene_root := TrenchDotBuild.scene_owner(map_node)
+	build_flags = map_node.build_flags
+
+	if map_settings.use_groups_hierarchy:
+		declare_step.emit("Generating %s groups" % groups.size())
+		# Generate group nodes
+		for group in groups:
+			group.node = generate_group_node(group)
+			group.node.set_meta(TrenchDotBuild.GROUP_META, group.id)
+		# Sort hierarchy and add them to the map
+		for group in groups:
+			if group.parent_id < 0:
+				map_node.add_child(group.node)
+				group.node.owner = scene_root
+			else:
+				for parent in groups:
+					if group.parent_id == parent.id:
+						parent.node.add_child(group.node)
+						group.node.owner = scene_root
+		declare_step.emit("Groups generation and sorting complete")
+
+	declare_step.emit("Assembling %s entities" % entities.size())
+	for entity_index in entities.size():
+		var entity_data : _EntityData = entities[entity_index]
+		var parent: Node = map_node
+		if map_settings.use_groups_hierarchy and entity_data.group:
+			parent = null
+			for group in groups:
+				if entity_data.group.id == group.id:
+					parent = group.node
+		var entity_node := attach_entity(generate_entity_node(entity_data, entity_index), entity_data, parent, scene_root)
+		if entity_node and entity_index == 0 and parent == map_node:
+			# Kept overlays stay in front, so no new node is inserted before an existing sibling.
+			map_node.move_child(entity_node, TrenchDotOverlay.leading_kept(map_node))
+	declare_step.emit("Entity assembly and property application complete")
+
+	TrenchDotIO.setup(entities, scene_root)
+	declare_step.emit("Entity I/O connections complete")
+
+## Adds a node made by [method generate_entity_node] under [param parent], sets owners and applies the
+## entity properties. Returns [param entity_node], or null when there is no node or no parent.
+func attach_entity(entity_node: Node, entity_data: _EntityData, parent: Node, scene_root: Node) -> Node:
+	if not entity_node:
+		return null
+	if not parent:
+		entity_node.free()
+		return null
+	# Properties are applied before the node enters the tree, so a build that runs inside a live tree (hot reload,
+	# runtime builds) has its _ready() see the map's values instead of the node's script defaults. Nothing here
+	# reads global_position, global_transform or get_tree(): only add_child gives a node a parent to read those
+	# from, and owner assignment below only needs the node to be a descendant, not to be inside the tree yet.
+	entity_data.node = entity_node
+	var before := entity_node.get_children()
+	apply_entity_properties(entity_node, entity_data)
+	# Children a script adds while its properties are applied, like a prop's model, have no owner to take yet, and an
+	# unowned node is not saved with the scene. Children _ready() adds next stay unowned, it adds them on every load.
+	var made := entity_node.get_children().filter(func(c: Node) -> bool: return not c in before)
+	parent.add_child(entity_node)
+	entity_node.owner = scene_root
+	for child: Node in made:
+		if is_instance_valid(child) and child.get_parent() == entity_node and not child.owner:
+			TrenchDotBuild.set_owner_recursive(child, scene_root)
+	if entity_data.mesh_instance:
+		entity_data.mesh_instance.owner = scene_root
+	for shape in entity_data.collision_shapes:
+		if shape:
+			shape.owner = scene_root
+	if entity_data.occluder_instance:
+		entity_data.occluder_instance.owner = scene_root
+	if entity_data.node_id >= 0:
+		entity_node.set_meta(TrenchDotBuild.ID_META, entity_data.node_id)
+	return entity_node

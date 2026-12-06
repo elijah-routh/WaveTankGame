@@ -1,0 +1,140 @@
+@tool
+@icon("res://addons/trenchdot/icons/icon_godot_ranger.svg")
+class_name TrenchDotPlugin extends EditorPlugin
+
+var map_import_plugin: TrenchDotTdmImportPlugin = null
+var legacy_import_plugin: TrenchDotLegacyImportPlugin = null
+
+#var func_godot_map_progress_bar: Control = null
+var edited_object_ref: WeakRef = weakref(null)
+var trenchdot: TrenchDotEditorIntegration = null
+var bbmodel_import_plugin: TrenchDotBBModelImportPlugin = null
+var legacy_bbmodel_import_plugin: TrenchDotLegacyBBModelImportPlugin = null
+
+func _get_plugin_name() -> String:
+	return "TrenchDot"
+
+func _handles(object: Object) -> bool:
+	return object is TrenchDotMap
+
+func _edit(object: Object) -> void:
+	edited_object_ref = weakref(object)
+
+#func _make_visible(visible: bool) -> void:
+	#if func_godot_map_progress_bar:
+		#func_godot_map_progress_bar.set_visible(visible)
+
+func _enter_tree() -> void:
+	if TrenchDotLegacy.migrate_settings():
+		ProjectSettings.save()
+	map_import_plugin = TrenchDotTdmImportPlugin.new()
+	add_import_plugin(map_import_plugin)
+	legacy_import_plugin = TrenchDotLegacyImportPlugin.new()
+	add_import_plugin(legacy_import_plugin)
+	bbmodel_import_plugin = TrenchDotBBModelImportPlugin.new()
+	add_import_plugin(bbmodel_import_plugin)
+	legacy_bbmodel_import_plugin = TrenchDotLegacyBBModelImportPlugin.new()
+	add_import_plugin(legacy_bbmodel_import_plugin)
+
+	#func_godot_map_progress_bar = create_func_godot_map_progress_bar()
+	#func_godot_map_progress_bar.set_visible(false)
+	#add_control_to_container(EditorPlugin.CONTAINER_INSPECTOR_BOTTOM, func_godot_map_progress_bar)
+	
+	add_custom_type("TrenchDotMap", "Node3D", preload("res://addons/trenchdot/src/map/func_godot_map.gd"), null)
+
+	if TrenchDotEntityPack.hide_template():
+		push_warning("[TrenchDot] %s had no .gdignore, so Godot saw the Gameplay pack template next to the project's copy. Wrote it again." % TrenchDotEntityPack.TEMPLATE)
+		EditorInterface.get_resource_filesystem().scan()
+
+	trenchdot = TrenchDotEditorIntegration.new()
+	trenchdot.name = "TrenchDot"
+	trenchdot.plugin = self
+	add_child(trenchdot)
+	add_tool_menu_item("TrenchDot: Export Game Config", trenchdot.export_game_config)
+
+	# Default Map Settings
+	if not ProjectSettings.has_setting("trenchdot/default_map_settings"):
+		ProjectSettings.set_setting("trenchdot/default_map_settings", "res://addons/trenchdot/func_godot_default_map_settings.tres")
+		var property_info = {
+			"name": "trenchdot/default_map_settings",
+			"type": TYPE_STRING,
+			"hint": PROPERTY_HINT_FILE,
+			"hint_string": "*.tres"
+		}
+		ProjectSettings.add_property_info(property_info)
+		ProjectSettings.set_as_basic("trenchdot/default_map_settings", true)
+		ProjectSettings.set_initial_value("trenchdot/default_map_settings", "res://addons/trenchdot/func_godot_default_map_settings.tres")
+	
+	# Default Inverse Scale Factor
+	if not ProjectSettings.has_setting("trenchdot/default_inverse_scale_factor"):
+		ProjectSettings.set_setting("trenchdot/default_inverse_scale_factor", 32.0)
+		var property_info = {
+			"name": "trenchdot/default_inverse_scale_factor",
+			"type": TYPE_FLOAT
+		}
+		ProjectSettings.add_property_info(property_info)
+		ProjectSettings.set_as_basic("trenchdot/default_inverse_scale_factor", true)
+		ProjectSettings.set_initial_value("trenchdot/default_inverse_scale_factor", 32.0)
+
+func _exit_tree() -> void:
+	remove_tool_menu_item("TrenchDot: Export Game Config")
+	if trenchdot:
+		trenchdot.queue_free()
+		trenchdot = null
+	remove_custom_type("TrenchDotMap")
+	remove_import_plugin(map_import_plugin)
+	map_import_plugin = null
+	remove_import_plugin(legacy_import_plugin)
+	legacy_import_plugin = null
+	if bbmodel_import_plugin:
+		remove_import_plugin(bbmodel_import_plugin)
+		bbmodel_import_plugin = null
+	if legacy_bbmodel_import_plugin:
+		remove_import_plugin(legacy_bbmodel_import_plugin)
+		legacy_bbmodel_import_plugin = null
+	
+	#if func_godot_map_progress_bar:
+		#remove_control_from_container(EditorPlugin.CONTAINER_INSPECTOR_BOTTOM, func_godot_map_progress_bar)
+		#func_godot_map_progress_bar.queue_free()
+		#func_godot_map_progress_bar = null
+
+# Create a progress bar for building a [TrenchDotMap]
+#func create_func_godot_map_progress_bar() -> Control:
+	#var progress_label = Label.new()
+	#progress_label.name = "ProgressLabel"
+	#progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	#progress_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	#
+	#var progress_bar := ProgressBar.new()
+	#progress_bar.name = "ProgressBar"
+	#progress_bar.show_percentage = false
+	#progress_bar.min_value = 0.0
+	#progress_bar.max_value = 1.0
+	#progress_bar.custom_minimum_size.y = 30
+	#progress_bar.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	#progress_bar.add_child(progress_label)
+	#progress_label.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	#progress_label.offset_top = -9
+	#progress_label.offset_left = 3
+	#
+	#return progress_bar
+
+# Update the build progress bar (see: [method create_func_godot_map_progress_bar]) to display the current step and progress (0-1)
+#func func_godot_map_build_progress(step: String, progress: float) -> void:
+	#var progress_label = func_godot_map_progress_bar.get_node("ProgressLabel")
+	#func_godot_map_progress_bar.value = progress
+	#progress_label.text = step.capitalize()
+
+## Callback for when the build process for a [TrenchDotMap] is finished.
+func func_godot_map_build_complete(func_godot_map: TrenchDotMap) -> void:
+	#var progress_label = func_godot_map_progress_bar.get_node("ProgressLabel")
+	#progress_label.text = "Build Complete"
+	
+	#if func_godot_map.is_connected("build_progress",Callable(self,"func_godot_map_build_progress")):
+		#func_godot_map.disconnect("build_progress",Callable(self,"func_godot_map_build_progress"))
+	
+	if func_godot_map.is_connected("build_complete",Callable(self,"func_godot_map_build_complete")):
+		func_godot_map.disconnect("build_complete",Callable(self,"func_godot_map_build_complete"))
+	
+	if func_godot_map.is_connected("build_failed",Callable(self,"func_godot_map_build_complete")):
+		func_godot_map.disconnect("build_failed",Callable(self,"func_godot_map_build_complete"))

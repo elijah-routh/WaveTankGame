@@ -1,0 +1,14 @@
+[remap]
+
+importer="trenchdot.tdm"
+type="TrenchDotImportedMap"
+uid="uid://xweqo51a0de0"
+path="res://.godot/imported/GarbageMap.tdm-4becb74551b895d77c35c5e69381cd7f.tres"
+
+[deps]
+
+source_file="res://Levels/MapPart/GarbageMap.tdm"
+dest_files=["res://.godot/imported/GarbageMap.tdm-4becb74551b895d77c35c5e69381cd7f.tres"]
+
+[params]
+
